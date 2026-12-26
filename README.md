@@ -1,67 +1,63 @@
 # Algorithmic Trading Simulator API
 
-A FastAPI backend for simulated stock and cryptocurrency trading with virtual funds. No real orders are placed.
+A FastAPI, PostgreSQL, and SQLAlchemy backend (with standardized `./frontend` shell, Docker Compose stack, Nginx staging proxy, and GitHub Actions CI) for simulated stock and cryptocurrency trading with virtual funds. No real orders are placed.
 
-## Run locally
+## Repository Paths
 
-Install Python 3.11+ and run these commands from the repository root in a virtual environment:
+- **Backend API (`.`):** `app/` (`main.py`, `core/`, `db/`, `models/`, `api/`, `schemas/`, `services/`), `tests/`, `requirements.txt`, `requirements-dev.txt`
+- **Frontend App (`./frontend`):** Vite application shell (`src/`, `index.html`, `package.json`, `Dockerfile`, `nginx.conf`)
+- **Deployment & Staging (`./deploy`, `./docker`, `./scripts`):** Reverse proxy configs, Postgres init SQL, and startup/cert scripts
+- **Documentation (`./docs`):** Full setup, CI/CD, architecture, API examples, release notes, and demo recovery guides
 
-    python -m pip install -r requirements-dev.txt
-    python -m pytest -q
-    python -m uvicorn app.main:app --reload
+## Quick Start
 
-Open [Swagger UI](http://127.0.0.1:8000/docs). GET /health returns HTTP 200 and {"status":"ok"}. This checks the API process only. No database or credentials are required yet.
-
-## Structure
-
-- app/main.py assembles the API. Put routes in app/api and validation in app/schemas.
-- app/core holds configuration and authentication. Use app/db for sessions and app/models for persistent records.
-- app/services holds business logic and external integrations.
-- tests holds automated checks.
-
-## Planned features
-
-JWT authentication, PostgreSQL and SQLAlchemy ledgers, live quotes, simulated orders, portfolio valuation and WebSocket price updates are not implemented yet.
-
-Use decimal amounts and lock account rows before checking balances. Commit cash, holdings and ledger changes in one transaction. Verify rollback and concurrent orders against PostgreSQL.
-
-## Collaboration
-
-Use a feature branch and submit a pull request with setup notes and the related issue. The project lead handles testing and bug fixes before merge. Never commit secrets or local environment files.
-## PostgreSQL Database Setup
-
-The application uses PostgreSQL with SQLAlchemy ORM
-and the Psycopg database driver.
-
-### Database Configuration
-
-1. Create a PostgreSQL database named `trading_simulator`.
-2. Create a dedicated database user named `trading_user`.
-3. Copy `.env.example` to `.env`.
-4. Configure your local database password.
-5. Install the required dependencies.
+### Option 1: Docker Compose (Recommended)
 
 ```bash
-python -m pip install -r requirements-dev.txt
+cp .env.example .env
+# Update DB_PASSWORD in .env
+docker compose up -d --build
 ```
 
-### Health Endpoints
+- Frontend shell: `http://127.0.0.1:3000`
+- Swagger UI: `http://127.0.0.1:8000/docs`
+- API Health: `GET http://127.0.0.1:8000/health`
+- DB Health: `GET http://127.0.0.1:8000/health/database`
+
+### Option 2: Local Python & Node Setup
+
+Install Python 3.11+ and Node.js 20+/22+, then run:
+
+```bash
+# Backend
+python -m pip install -r requirements-dev.txt
+python -m pytest -v
+python -m uvicorn app.main:app --reload
+
+# Frontend (in another terminal)
+cd frontend
+npm ci
+npm run dev
+```
+
+## Health Endpoints
 
 | Endpoint | Description |
-|----------|-------------|
-| GET /health | Application health check |
-| GET /health/database | PostgreSQL connectivity check |
+|---|---|
+| `GET /health` | Application process health check (`200 {"status": "ok"}`) |
+| `GET /health/database` | PostgreSQL connectivity check (`200` when healthy, `503` when unavailable) |
 
-The database health endpoint returns HTTP 503 when
-the database is unavailable.
+## Documentation Index
 
-### Testing
+| Document | Scope |
+|---|---|
+| [Local Setup Guide](docs/LOCAL_SETUP.md) | Week 01: Paths, prerequisites, `.env.example`, local PostgreSQL container |
+| [Deployment & Staging Guide](docs/DEPLOYMENT.md) | Weeks 02–03: Docker/Compose, GitHub Actions CI, HTTPS, WebSocket forwarding, CORS, secrets, migrations, rollback |
+| [Architecture Overview](docs/ARCHITECTURE.md) | Week 04: System container flow, ledger ER diagram, CI/CD pipeline diagrams |
+| [API Examples](docs/API_EXAMPLES.md) | Week 04: Implemented health endpoints and planned module API contracts |
+| [Release Notes & Limitations](docs/RELEASE_NOTES.md) | Week 04: Pinned runtime versions, delivered items, known limitations |
+| [Demo Startup & Recovery Runbook](docs/DEMO_RUNBOOK.md) | Week 04: One-command demo startup, verification, and troubleshooting |
 
-```bash
-python -m pytest -v
-```
+## Collaboration & Security
 
-### Security
-
-Never commit the actual `.env` file or database credentials
-to version control.
+Use feature branches (`feature/*`) and submit pull requests against `main` with test results and setup notes. Never commit `.env` files, database passwords, TLS private keys, or API secrets.
