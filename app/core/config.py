@@ -16,6 +16,10 @@ class Settings(BaseSettings):
     Application settings loaded from environment variables.
     """
 
+    # Application runtime and CORS configuration
+    app_env: str = "development"
+    cors_origins: str = "http://localhost:3000,http://localhost:5173"
+
     # Database connection configuration
     db_host: str = "localhost"
     db_port: int = 5432
@@ -31,6 +35,17 @@ class Settings(BaseSettings):
         env_file_encoding="utf-8",
         extra="ignore",
     )
+
+    def get_cors_origins_list(self) -> list[str]:
+        """
+        Parse comma-separated CORS_ORIGINS into a normalized origin list.
+        """
+
+        return [
+            origin.strip().rstrip("/")
+            for origin in self.cors_origins.split(",")
+            if origin.strip()
+        ]
 
 
 @lru_cache

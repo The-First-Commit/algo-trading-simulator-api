@@ -6,9 +6,11 @@ and provides application and database health endpoints.
 """
 
 from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
+from app.core.config import get_settings
 from app.db.database import get_engine
 
 
@@ -17,6 +19,16 @@ app = FastAPI(
     title="Algorithmic Trading Simulator API",
     description="Stock and cryptocurrency trading simulation platform",
     version="1.0.0",
+)
+
+# Configure CORS using environment-driven origin list
+cors_origins = get_settings().get_cors_origins_list()
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=cors_origins,
+    allow_credentials="*" not in cors_origins,
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type", "X-Requested-With"],
 )
 
 
