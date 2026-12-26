@@ -119,4 +119,3 @@ class Holding(Base):
             return Decimal("0")
 
         return self.cost_basis / self.quantity
-    
