@@ -385,3 +385,89 @@ def test_invalid_asset_rejected(
         db_session.commit()
 
     db_session.rollback()
+
+@pytest.mark.parametrize(
+    "transaction_type",
+    ["BUY", "SELL"],
+)
+def test_inconsistent_transaction_amount(
+    db_session,
+    sample_data,
+    transaction_type,
+):
+    """
+    Reject incorrect transaction amounts.
+    """
+
+    transaction = make_transaction(
+        sample_data,
+        transaction_type=transaction_type,
+        quantity=Decimal("10"),
+        unit_price=Decimal("150"),
+        total_amount=Decimal("1"),
+    )
+
+    db_session.add(transaction)
+
+    with pytest.raises(IntegrityError):
+        db_session.commit()
+
+    db_session.rollback()
+
+
+def test_duplicate_initial_credit_rejected(
+    db_session,
+    sample_data,
+):
+    """
+    Prevent duplicate initial wallet credits.
+    """
+
+    first_credit = make_transaction(
+        sample_data,
+        transaction_type="INITIAL_CREDIT",
+        asset_id=None,
+        quantity=None,
+        unit_price=None,
+        total_amount=Decimal("10000"),
+    )
+
+    db_session.add(first_credit)
+    db_session.commit()
+
+    second_credit = make_transaction(
+        sample_data,
+        transaction_type="INITIAL_CREDIT",
+        asset_id=None,
+        quantity=None,
+        unit_price=None,
+        total_amount=Decimal("10000"),
+    )
+
+    db_session.add(second_credit)
+
+    with pytest.raises(IntegrityError):
+        db_session.commit()
+
+    db_session.rollback()
+
+
+def test_rounded_transaction_amount(
+    db_session,
+    sample_data,
+):
+    """
+    Verify eight-decimal-place monetary rounding.
+    """
+
+    transaction = make_transaction(
+        sample_data,
+        quantity=Decimal("1.23456789"),
+        unit_price=Decimal("1.1"),
+        total_amount=Decimal("1.35802468"),
+    )
+
+    db_session.add(transaction)
+    db_session.commit()
+
+    assert transaction.total_amount == Decimal("1.35802468")

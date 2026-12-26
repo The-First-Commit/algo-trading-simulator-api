@@ -19,6 +19,7 @@ from sqlalchemy import (
     String,
     Uuid,
     func,
+    text,
 )
 
 from sqlalchemy.orm import Mapped, mapped_column
@@ -83,6 +84,26 @@ class Transaction(Base):
             "AND unit_price IS NOT NULL"
             ")",
             name="ck_transactions_required_fields",
+        ),
+
+        # Validate the transaction amount.
+        CheckConstraint(
+            "transaction_type = 'INITIAL_CREDIT' OR "
+            "total_amount = round(quantity * unit_price, 8)",
+            name="ck_transactions_amount_consistency",
+        ),
+
+        # Allow only one initial wallet credit.
+        Index(
+            "uq_transactions_initial_credit_wallet",
+            "wallet_id",
+            unique=True,
+            postgresql_where=text(
+                "transaction_type = 'INITIAL_CREDIT'"
+            ),
+            sqlite_where=text(
+                "transaction_type = 'INITIAL_CREDIT'"
+            ),
         ),
 
         # Improve wallet transaction history queries.
