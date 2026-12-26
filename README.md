@@ -28,3 +28,40 @@ Use decimal amounts and lock account rows before checking balances. Commit cash,
 ## Collaboration
 
 Use a feature branch and submit a pull request with setup notes and the related issue. The project lead handles testing and bug fixes before merge. Never commit secrets or local environment files.
+## PostgreSQL Database Setup
+
+The application uses PostgreSQL with SQLAlchemy ORM
+and the Psycopg database driver.
+
+### Database Configuration
+
+1. Create a PostgreSQL database named `trading_simulator`.
+2. Create a dedicated database user named `trading_user`.
+3. Copy `.env.example` to `.env`.
+4. Configure your local database password.
+5. Install the required dependencies.
+
+```bash
+python -m pip install -r requirements-dev.txt
+```
+
+### Health Endpoints
+
+| Endpoint | Description |
+|----------|-------------|
+| GET /health | Application health check |
+| GET /health/database | PostgreSQL connectivity check |
+
+The database health endpoint returns HTTP 503 when
+the database is unavailable.
+
+### Testing
+
+```bash
+python -m pytest -v
+```
+
+### Security
+
+Never commit the actual `.env` file or database credentials
+to version control.

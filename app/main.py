@@ -1,8 +1,60 @@
-from fastapi import FastAPI
+"""
+Main Application Module
 
-app = FastAPI(title="Algorithmic Trading Simulator API")
+This module initializes the FastAPI application
+and provides application and database health endpoints.
+"""
+
+from fastapi import FastAPI, HTTPException
+from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
+
+from app.db.database import get_engine
 
 
-@app.get("/health")
+# Initialize the FastAPI application
+app = FastAPI(
+    title="Algorithmic Trading Simulator API",
+    description="Stock and cryptocurrency trading simulation platform",
+    version="1.0.0",
+)
+
+
+@app.get("/health", tags=["Health"])
 def health() -> dict[str, str]:
-    return {"status": "ok"}
+    """
+    Check whether the FastAPI application is running.
+    """
+
+    return {
+        "status": "ok"
+    }
+
+
+@app.get("/health/database", tags=["Health"])
+def database_health() -> dict[str, str]:
+    """
+    Check whether PostgreSQL is available.
+
+    Return HTTP 503 if the database is unavailable.
+    """
+
+    try:
+        # Establish a database connection
+        with get_engine().connect() as connection:
+
+            # Execute a lightweight database test query
+            connection.execute(text("SELECT 1"))
+
+        # Return a successful database status
+        return {
+            "status": "ok"
+        }
+
+    except (SQLAlchemyError, RuntimeError, ValueError):
+
+        # Avoid exposing internal database errors or credentials
+        raise HTTPException(
+            status_code=503,
+            detail="Database unavailable",
+        ) from None
