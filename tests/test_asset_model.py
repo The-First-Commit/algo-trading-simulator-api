@@ -145,7 +145,7 @@ def test_invalid_asset_type(db_session):
 )
 def test_invalid_symbol(db_session, symbol):
     """
-    Reject lowercase, empty and incorrectly formatted 
+    Reject lowercase, empty and incorrectly formatted
     ticker symbols.
     """
 
