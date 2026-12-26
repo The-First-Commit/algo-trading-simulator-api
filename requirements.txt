@@ -1,0 +1,13 @@
+# Backend Framework
+fastapi>=0.115,<1
+uvicorn>=0.30,<1
+
+# Database ORM and Migration Tools
+SQLAlchemy>=2.0,<3
+alembic>=1.13,<2
+
+# PostgreSQL Database Driver
+psycopg[binary]>=3.2,<4
+
+# Environment Configuration Management
+pydantic-settings>=2.5,<3
