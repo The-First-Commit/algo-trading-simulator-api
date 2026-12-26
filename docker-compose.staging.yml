@@ -1,0 +1,40 @@
+# Staging preview overlay:
+#   docker compose -f docker-compose.yml -f docker-compose.staging.yml up -d --build
+# Requires staging secrets and TLS certs in ./deploy/nginx/certs/
+
+services:
+  db:
+    ports: []
+    environment:
+      POSTGRES_DB: ${DB_NAME:?DB_NAME must be set for staging}
+      POSTGRES_USER: ${DB_USER:?DB_USER must be set for staging}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD must be set for staging}
+
+  api:
+    ports: []
+    environment:
+      APP_ENV: staging
+      DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD must be set for staging}
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:?JWT_SECRET_KEY must be set for staging}
+      CORS_ORIGINS: ${CORS_ORIGINS:?CORS_ORIGINS must be set for staging}
+
+  frontend:
+    ports: []
+
+  proxy:
+    image: nginx:1.27-alpine
+    container_name: algo-trading-proxy
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+      frontend:
+        condition: service_started
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/nginx/staging.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./deploy/nginx/certs:/etc/nginx/certs:ro
+    networks:
+      - trading_net
