@@ -1,14 +1,20 @@
 """
 Database Models Package
 
-Import and register all database models.
+Import and register all available database models.
 """
 
-# Import User model
 from app.models.user import User
-
-# Import Wallet model
 from app.models.wallet import Wallet
+from app.models.asset import Asset
+from app.models.holding import Holding
+from app.models.transaction import Transaction
 
-# Define publicly available models
-__all__ = ["User", "Wallet"]
+
+__all__ = [
+    "User",
+    "Wallet",
+    "Asset",
+    "Holding",
+    "Transaction",
+]
