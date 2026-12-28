@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Algorithmic Trading Simulator</title>
+  </head>
+  <body>
+    <main class="shell">
+      <header class="hero">
+        <span class="badge">The First Commit &middot; Simulated Trading Platform</span>
+        <h1>Algorithmic Trading Simulator</h1>
+        <p>
+          Virtual stock and cryptocurrency trading platform backed by FastAPI,
+          PostgreSQL, SQLAlchemy, and WebSocket price streams.
+        </p>
+      </header>
+
+      <section class="grid" aria-label="Service status">
+        <article class="card">
+          <h2>API Service</h2>
+          <p id="api-status" class="status pending">Checking /health...</p>
+          <code>GET /api/health</code>
+        </article>
+        <article class="card">
+          <h2>PostgreSQL Ledger</h2>
+          <p id="db-status" class="status pending">Checking /health/database...</p>
+          <code>GET /api/health/database</code>
+        </article>
+      </section>
+
+      <section class="card note">
+        <h2>Frontend Workspace Path</h2>
+        <p>
+          Standardized frontend root: <code>./frontend</code>. Replace or expand
+          <code>frontend/src/</code> with trading views as feature branches land.
+        </p>
+        <button id="refresh-btn" type="button">Refresh Health Checks</button>
+      </section>
+    </main>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

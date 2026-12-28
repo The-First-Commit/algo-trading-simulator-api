@@ -1,53 +1,247 @@
+
 # Algorithmic Trading Simulator API
 
-A FastAPI backend for simulated stock and cryptocurrency trading with virtual funds. No real orders are placed.
+A full-stack stock and cryptocurrency trading simulation project built with FastAPI, PostgreSQL, SQLAlchemy, and Vite.
 
-## Current progress — Week 1
+The platform uses virtual funds for simulated trading. No real financial transactions or market orders are executed.
 
-- FastAPI application and PostgreSQL health checks.
-- SQLAlchemy models: User, Wallet, Asset, Holding and Transaction.
-- Exact decimal financial fields, balance and quantity constraints, and unique initial wallet credit.
-- Versioned PostgreSQL schema via Alembic, including a trigger that rejects UPDATE, DELETE and TRUNCATE on transaction history.
-- Automated unit tests and isolated live PostgreSQL migration tests in GitHub Actions.
+## Technology Stack
 
-JWT authentication, live prices, buy/sell services, portfolio aggregation, row-locking and WebSocket streams remain planned. Database rollback tests verify the database-layer foundation; they do not yet prove end-to-end trading concurrency.
+| Component | Technology |
+|---|---|
+| Backend | FastAPI |
+| Database | PostgreSQL |
+| ORM | SQLAlchemy |
+| Database Migrations | Alembic |
+| Frontend | Vite |
+| Testing | Pytest |
+| Containerization | Docker and Docker Compose |
+| Reverse Proxy | Nginx |
+| CI/CD | GitHub Actions |
+| Authentication | JWT (Planned) |
 
-## Run locally
+## Current Development Progress
 
-Install Python 3.11+ and PostgreSQL. Create a database named `trading_simulator` and a dedicated login `trading_user` with permission to create tables in that database. Copy `.env.example` to `.env` and enter the local database settings and password. From the repository root in a virtual environment:
+### Completed Database Foundation
+
+- FastAPI application structure.
+- Environment-based database configuration.
+- PostgreSQL connection and health endpoint.
+- User, Wallet, Asset, Holding and Transaction models.
+- Decimal-based financial precision.
+- Database integrity constraints.
+- Prevention of negative wallet balances.
+- Prevention of duplicate initial wallet credits.
+- Alembic database migrations.
+- Immutable transaction ledger.
+- PostgreSQL integration and rollback tests.
+
+### DevOps and Frontend Foundation
+
+- Docker backend container.
+- Vite frontend starter application.
+- Docker Compose configuration.
+- GitHub Actions CI workflows.
+- Nginx staging configuration.
+- Environment-based CORS configuration.
+- Deployment and architecture documentation.
+
+Combined database and DevOps integration is currently under verification.
+
+## Repository Structure
+
+```text
+algo-trading-simulator-api/
+├── .github/workflows/
+├── alembic/
+├── app/
+│   ├── api/
+│   ├── core/
+│   ├── db/
+│   ├── models/
+│   ├── schemas/
+│   ├── services/
+│   └── main.py
+├── deploy/
+├── docker/
+├── docs/
+├── frontend/
+├── scripts/
+├── tests/
+├── .env.example
+├── alembic.ini
+├── Dockerfile
+├── docker-compose.yml
+├── docker-compose.staging.yml
+├── requirements.txt
+├── requirements-dev.txt
+└── README.md
+```
+
+## Getting Started
+
+### Option 1: Local Development
+
+Requirements:
+
+- Python 3.11 or later
+- PostgreSQL
+- Node.js 22 (for frontend development)
+- Git
+
+Create a PostgreSQL database named `trading_simulator` and a dedicated database user named `trading_user` with appropriate schema permissions.
+
+Copy `.env.example` to `.env` and configure your local database credentials.
+
+Install dependencies:
 
 ```bash
 python -m pip install -r requirements-dev.txt
+```
+
+Apply database migrations:
+
+```bash
 python -m alembic upgrade head
 python -m alembic current
+```
+
+Start the backend:
+
+```bash
 python -m uvicorn app.main:app --reload
 ```
 
-Open [Swagger UI](http://127.0.0.1:8000/docs).
+Start the frontend in a separate terminal:
 
-| Endpoint | Description |
-|----------|-------------|
-| GET /health | API process health (no database connection needed) |
-| GET /health/database | PostgreSQL connectivity (HTTP 503 if unavailable) |
+```bash
+cd frontend
+npm ci
+npm run dev
+```
 
-## Testing
+### Option 2: Docker Compose
+
+Install Docker and Docker Compose.
+
+Configure the `.env` file before starting the containers.
+
+```bash
+docker compose up -d --build
+docker compose ps
+```
+
+The backend container applies Alembic migrations during startup.
+
+## Application URLs
+
+| Service | URL |
+|---|---|
+| Swagger API Documentation | http://127.0.0.1:8000/docs |
+| Application Health | http://127.0.0.1:8000/health |
+| Database Health | http://127.0.0.1:8000/health/database |
+| Docker Frontend | http://127.0.0.1:3000 |
+| Vite Development Frontend | http://127.0.0.1:5173 |
+
+## Implemented API Endpoints
+
+| Method | Endpoint | Description |
+|---|---|---|
+| GET | `/health` | Application health check |
+| GET | `/health/database` | PostgreSQL connectivity check |
+
+The database health endpoint returns HTTP 503 when the database is unavailable.
+
+## Database Integrity
+
+Financial values use Decimal and PostgreSQL NUMERIC columns.
+
+Database constraints prevent:
+
+- Negative balances and asset quantities.
+- Duplicate holdings.
+- Invalid transaction amounts.
+- Duplicate initial wallet credits.
+- Invalid asset references.
+
+The PostgreSQL ledger trigger rejects UPDATE, DELETE and TRUNCATE operations on transaction history.
+
+This protects against ordinary ledger mutations but does not prevent privileged database administrators from changing the database schema.
+
+## Automated Testing
+
+Run the test suite:
 
 ```bash
 python -m pytest -v
 ```
 
-The normal suite skips the live migration tests unless explicitly enabled. The PostgreSQL migration verification workflow creates a fresh, disposable database named `trading_simulator_migration_test` and runs all tests. It verifies the real committed migration, ledger immutability, exact decimals, constraints and rollback. Never use a project or production database for integration tests.
+Coverage includes:
 
-## Structure
+- Database models.
+- Financial integrity constraints.
+- API health endpoints.
+- Decimal precision.
+- Ledger immutability.
+- Database rollback.
+- PostgreSQL migration verification.
+- CORS configuration.
 
-- `app/main.py` — API and health endpoints.
-- `app/core/` — environment configuration and future authentication.
-- `app/db/` — SQLAlchemy sessions.
-- `app/models/` — financial domain models.
-- `alembic/` — versioned PostgreSQL schema migrations.
-- `app/api/`, `app/schemas/`, `app/services/` — routes, validation and business logic.
-- `tests/` — unit and migration integration checks.
+Live PostgreSQL tests require explicitly configured disposable test databases. Never execute migration integration tests against the normal project database or a production database.
 
-## Collaboration and security
+GitHub Actions provides isolated PostgreSQL verification, frontend builds and container validation.
 
-Use a feature branch and submit a pull request with setup notes and testing evidence. The project lead reviews the changes before merge. Never commit the actual `.env` file or credentials. The append-only trigger protects against ordinary ledger mutations, not privileged database administrators who can change the schema.
+## Documentation
+
+| Document | Description |
+|---|---|
+| [Local Setup](docs/LOCAL_SETUP.md) | Local development configuration |
+| [Deployment Guide](docs/DEPLOYMENT.md) | Docker, staging, HTTPS and deployment |
+| [Architecture](docs/ARCHITECTURE.md) | System architecture and database design |
+| [API Examples](docs/API_EXAMPLES.md) | Implemented and planned API contracts |
+| [Release Notes](docs/RELEASE_NOTES.md) | Development status and limitations |
+| [Demo Runbook](docs/DEMO_RUNBOOK.md) | Application startup and troubleshooting |
+
+## Development Roadmap
+
+### Week 1 — Financial Modeling and Authentication
+
+- [x] FastAPI architecture
+- [x] PostgreSQL configuration
+- [x] Financial database models
+- [x] Database migrations
+- [x] Ledger integrity tests
+- [ ] JWT authentication
+- [ ] Registration and login APIs
+
+### Week 2 — Market Data Integration
+
+- [ ] External financial API integration
+- [ ] Asynchronous pricing service
+- [ ] Price caching
+- [ ] Rate-limit and error handling
+
+### Week 3 — Trading Engine
+
+- [ ] Buy and sell operations
+- [ ] Atomic trading transactions
+- [ ] Wallet row locking
+- [ ] Concurrency testing
+- [ ] Portfolio aggregation
+
+### Week 4 — Real-Time Features and Quality Assurance
+
+- [ ] WebSocket price streaming
+- [ ] Full trading dashboard
+- [ ] End-to-end testing
+- [ ] Deployment verification
+- [ ] Final documentation
+
+## Collaboration and Security
+
+- Develop features using separate Git branches.
+- Submit Pull Requests with meaningful commits and testing evidence.
+- Review and test changes before merging into main.
+- Never commit `.env` files, passwords, TLS private keys or API secrets.
+- Use disposable databases for integration tests.
+- Maintain an accurate contribution and review history.

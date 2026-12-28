@@ -221,3 +221,21 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Environment variants (keep .env.example tracked)
+.env.*
+!.env.example
+
+# Frontend / Node.js
+node_modules/
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+npm-debug.log*
+
+# TLS certificates and local staging secrets
+*.pem
+*.key
+*.crt
+deploy/nginx/certs/*
+!deploy/nginx/certs/.gitkeep

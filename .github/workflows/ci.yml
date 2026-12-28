@@ -1,0 +1,407 @@
+
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+      - "feature/**"
+      - "chore/**"
+      - "qa/**"
+
+  pull_request:
+    branches:
+      - main
+
+# Grant only the repository permissions required by this workflow.
+permissions:
+  contents: read
+
+jobs:
+
+  # ============================================================
+  # JOB 1: BACKEND AND POSTGRESQL INTEGRATION TESTS
+  # ============================================================
+
+  backend-tests:
+    name: Backend Tests (PostgreSQL)
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+
+        # CI-only database credentials.
+        env:
+          POSTGRES_DB: trading_simulator
+          POSTGRES_USER: trading_user
+          POSTGRES_PASSWORD: ci_test_password
+
+        ports:
+          - 5432:5432
+
+        # Wait until PostgreSQL is ready.
+        options: >-
+          --health-cmd "pg_isready -U trading_user -d trading_simulator"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install backend dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements-dev.txt
+
+      # Create a dedicated database inside the temporary CI service.
+      - name: Create disposable PostgreSQL test database
+        run: |
+          python - <<'PY'
+          import psycopg
+
+          with psycopg.connect(
+              host="127.0.0.1",
+              port=5432,
+              dbname="trading_simulator",
+              user="trading_user",
+              password="ci_test_password",
+              autocommit=True,
+          ) as conn:
+
+              conn.execute(
+                  "CREATE DATABASE trading_simulator_test"
+              )
+
+          print("Disposable PostgreSQL test database created")
+          PY
+
+      # Execute unit tests and isolated PostgreSQL integration tests.
+      - name: Run unit and isolated PostgreSQL integration tests
+        env:
+          APP_ENV: test
+
+          DB_HOST: 127.0.0.1
+          DB_PORT: "5432"
+          DB_NAME: trading_simulator
+          DB_USER: trading_user
+          DB_PASSWORD: ci_test_password
+
+          TEST_DB_HOST: 127.0.0.1
+          TEST_DB_PORT: "5432"
+          TEST_DB_NAME: trading_simulator_test
+          TEST_DB_USER: trading_user
+          TEST_DB_PASSWORD: ci_test_password
+
+          CORS_ORIGINS: http://localhost:3000,http://localhost:5173
+
+          RUN_POSTGRES_TESTS: "1"
+
+        run: python -m pytest -v
+
+  # ============================================================
+  # JOB 2: FRONTEND BUILD VALIDATION
+  # ============================================================
+
+  frontend-build:
+    name: Frontend Build
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      # Install dependencies from the committed lock file.
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+
+      # Verify the frontend builds successfully.
+      - name: Build frontend bundle
+        working-directory: frontend
+        run: npm run build
+
+  # ============================================================
+  # JOB 3: CONTAINER AND MIGRATION VALIDATION
+  # ============================================================
+
+  container-validation:
+    name: Container, Staging Ports & Migration Validation
+    runs-on: ubuntu-latest
+
+    # Run container tests only after backend and frontend checks pass.
+    needs:
+      - backend-tests
+      - frontend-build
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify Docker Compose version supports !reset
+        run: docker compose version
+
+      # Validate the development Compose configuration.
+      - name: Validate dev Compose configuration and database port security
+        env:
+          DB_PASSWORD: ci_validation_password
+
+        run: |
+          docker compose -f docker-compose.yml config --quiet
+
+          docker compose -f docker-compose.yml config --format json > dev-compose.json
+
+          python - <<'PY'
+          import json
+
+          with open("dev-compose.json", encoding="utf-8") as config_file:
+              config = json.load(config_file)
+
+          database_ports = config["services"]["db"].get("ports") or []
+
+          assert database_ports, (
+              "Database port configuration is missing"
+          )
+
+          # Verify all published PostgreSQL ports use localhost.
+          for port in database_ports:
+              assert port.get("host_ip") == "127.0.0.1", (
+                  "PostgreSQL must be bound to localhost"
+              )
+
+          print("Development database port isolation: VERIFIED")
+          PY
+
+          rm -f dev-compose.json
+
+      # Ensure only the staging reverse proxy publishes host ports.
+      - name: Validate merged staging Compose exposes only proxy ports (80, 443)
+        env:
+          DB_NAME: trading_simulator
+          DB_USER: trading_user
+          DB_PASSWORD: ci_validation_password
+
+          JWT_SECRET_KEY: ci_validation_jwt_secret
+
+          CORS_ORIGINS: https://staging.example.com
+
+        run: |
+          docker compose \
+            -f docker-compose.yml \
+            -f docker-compose.staging.yml \
+            config --format json > merged-staging.json
+
+          python - <<'PY'
+          import json
+
+          with open(
+              "merged-staging.json",
+              encoding="utf-8",
+          ) as config_file:
+              config = json.load(config_file)
+
+          services = config["services"]
+
+          # Verify internal services do not publish host ports.
+          for internal in ("db", "api", "frontend"):
+
+              ports = services[internal].get("ports") or []
+
+              assert len(ports) == 0, (
+                  f"Staging service {internal!r} "
+                  f"unexpectedly publishes ports: {ports}"
+              )
+
+          # Verify that only HTTP and HTTPS ports are published.
+          proxy_ports = sorted(
+              int(port["published"])
+              for port in (
+                  services["proxy"].get("ports") or []
+              )
+          )
+
+          assert proxy_ports == [80, 443], (
+              f"Expected proxy ports [80, 443], got {proxy_ports}"
+          )
+
+          print(
+              "Merged staging port isolation verified:",
+              proxy_ports,
+          )
+          PY
+
+          rm -f merged-staging.json
+
+      # Confirm that the frontend Docker image builds successfully.
+      - name: Build Frontend container image
+        run: docker build -t algo-trading-frontend:ci ./frontend
+
+      # Start the disposable CI containers and verify the real migration.
+      - name: Start DB and API containers and verify Alembic migration workflow
+        env:
+          DB_NAME: trading_simulator
+          DB_USER: trading_user
+          DB_PASSWORD: ci_container_password
+
+          CORS_ORIGINS: http://localhost:3000,http://localhost:5173
+
+        run: |
+          # Print container logs and clean up the temporary CI stack.
+          trap 'docker compose logs --tail=80 || true; docker compose down -v || true' EXIT
+
+          # Build and start the database and API containers.
+          docker compose up -d --build db api
+
+          # Wait until the API container becomes healthy.
+          for i in $(seq 1 30); do
+
+            status=$(docker inspect \
+              --format='{{.State.Health.Status}}' \
+              algo-trading-api 2>/dev/null || echo "starting")
+
+            if [ "$status" = "healthy" ]; then
+              break
+            fi
+
+            sleep 2
+
+          done
+
+          [ "$status" = "healthy" ]
+
+          echo "API container health: VERIFIED"
+
+          # Verify application and database health endpoints.
+          curl -fsS http://127.0.0.1:8000/health
+
+          curl -fsS http://127.0.0.1:8000/health/database
+
+          # Confirm that the container startup executes Alembic.
+          docker compose logs api | grep -q "Running Alembic migrations..."
+
+          # Verify migration configuration is bundled in the container.
+          docker compose exec -T api test -f /app/alembic.ini
+
+          docker compose exec -T api test -f /app/alembic/env.py
+
+          # Display the available and applied migration revisions.
+          docker compose exec -T api python -m alembic heads
+
+          docker compose exec -T api python -m alembic current
+
+          # Verify the actual committed PostgreSQL migration.
+          docker compose exec -T api python - <<'PY'
+          from alembic.config import Config
+          from alembic.script import ScriptDirectory
+          from sqlalchemy import inspect, text
+
+          from app.db.database import get_engine
+
+          # List the required financial domain tables.
+          required_tables = {
+              "users",
+              "wallets",
+              "assets",
+              "holdings",
+              "transactions",
+              "alembic_version",
+          }
+
+          # Read the committed Alembic migration revision.
+          config = Config("/app/alembic.ini")
+
+          scripts = ScriptDirectory.from_config(config)
+
+          expected_heads = set(scripts.get_heads())
+
+          assert expected_heads, (
+              "No committed migration revision found"
+          )
+
+          # Connect to the container's PostgreSQL database.
+          engine = get_engine()
+
+          try:
+              with engine.connect() as connection:
+
+                  # Verify all required financial tables.
+                  inspector = inspect(connection)
+
+                  existing_tables = set(
+                      inspector.get_table_names(
+                          schema="public"
+                      )
+                  )
+
+                  missing_tables = (
+                      required_tables - existing_tables
+                  )
+
+                  assert not missing_tables, (
+                      f"Missing database tables: {missing_tables}"
+                  )
+
+                  print(
+                      "Financial database tables: VERIFIED"
+                  )
+
+                  # Verify the database uses the committed migration.
+                  applied_heads = set(
+                      connection.execute(
+                          text(
+                              "SELECT version_num "
+                              "FROM alembic_version"
+                          )
+                      ).scalars()
+                  )
+
+                  assert applied_heads == expected_heads, (
+                      f"Expected {expected_heads}, "
+                      f"got {applied_heads}"
+                  )
+
+                  print(
+                      "Committed Alembic migration: VERIFIED"
+                  )
+
+                  # Verify the immutable ledger trigger is enabled.
+                  trigger_status = connection.execute(
+                      text(
+                          "SELECT tgenabled FROM pg_trigger "
+                          "WHERE tgname = "
+                          "'trg_transactions_immutable' "
+                          "AND tgrelid = "
+                          "'transactions'::regclass"
+                      )
+                  ).scalar_one_or_none()
+
+                  assert trigger_status == "O", (
+                      "Immutable transaction ledger trigger "
+                      "is missing or not enabled"
+                  )
+
+                  print(
+                      "Immutable transaction ledger trigger: VERIFIED"
+                  )
+
+          finally:
+              # Release all database connections.
+              engine.dispose()
+
+          print("Docker migration verification: PASSED")
+          PY

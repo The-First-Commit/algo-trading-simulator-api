@@ -1,22 +1,28 @@
-"""create initial trading schema
+"""Create initial trading schema.
 
 Revision ID: fa0f95be3f5d
-Revises: 
+Revises: None
 Create Date: 2026-12-28 16:45:31.710843
 
 """
+
 from typing import Sequence, Union
 
 from alembic import op
 import sqlalchemy as sa
 
 
-# revision identifiers, used by Alembic.
-revision: str = 'fa0f95be3f5d'
-down_revision: Union[str, Sequence[str], None] = None
-branch_labels: Union[str, Sequence[str], None] = None
-depends_on: Union[str, Sequence[str], None] = None
+# Unique identifier for this migration
+revision: str = "fa0f95be3f5d"
 
+# This is the first migration, so there is no previous revision
+down_revision: Union[str, Sequence[str], None] = None
+
+# Optional migration branch labels
+branch_labels: Union[str, Sequence[str], None] = None
+
+# Optional dependencies on other migrations
+depends_on: Union[str, Sequence[str], None] = None
 
 def upgrade() -> None:
     """Upgrade schema."""
