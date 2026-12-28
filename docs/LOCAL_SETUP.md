@@ -86,6 +86,8 @@ Verify the PostgreSQL database accepts connections:
 docker exec -it algo-trading-db pg_isready -U trading_user -d trading_simulator
 ```
 
+The published PostgreSQL container port is restricted to `127.0.0.1`. Other containers connect through Docker's internal network. If PostgreSQL is already installed locally on port 5432, configure a different host port in `.env` before starting Docker.
+
 ## 5. Run Backend & Frontend Locally
 
 ### Backend API
@@ -98,6 +100,8 @@ python -m venv .venv
 
 python -m pip install --upgrade pip
 python -m pip install -r requirements-dev.txt
+python -m alembic upgrade head
+python -m alembic current
 python -m pytest -v
 python -m uvicorn app.main:app --reload
 ```

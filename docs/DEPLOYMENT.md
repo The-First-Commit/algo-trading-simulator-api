@@ -24,7 +24,7 @@ docker compose up -d --build
 ```
 
 Services started:
-- `db` (`postgres:16-alpine` on `5432`)
+- `db` (`postgres:16-alpine`, published on localhost using `DB_PORT`, default `5432`)
 - `api` (FastAPI on `8000`, waits for `db` `service_healthy`)
 - `frontend` (Nginx + Vite bundle on `3000`, waits for `api` `service_healthy`)
 
@@ -40,9 +40,9 @@ Triggered on every push to `main`, `feature/**`, `chore/**`, `qa/**`, and on pul
    - Sets up Node.js 22 with `npm` lockfile caching (`frontend/package-lock.json`).
    - Runs `npm ci` and `npm run build` in `frontend/`.
 3. **`container-validation`**:
-   - Validates `docker compose -f docker-compose.yml config --quiet`.
+   - Validates Docker Compose configuration and confirms the published development database port is bound to `127.0.0.1`.
    - Validates the merged staging config (`docker compose -f docker-compose.yml -f docker-compose.staging.yml config --format json`) to assert that `db`, `api`, and `frontend` publish **zero** host ports and only `proxy` exposes `80` and `443`.
-   - Builds the frontend and API containers, starts `db` and `api`, verifies `scripts/entrypoint.sh` executes `alembic upgrade head` + `/health/database`, and runs an ephemeral container migration smoke test (`revision --autogenerate`, `upgrade head`, `downgrade base`).
+   - Builds the frontend and API containers, starts `db` and `api`, verifies `scripts/entrypoint.sh` executes `alembic upgrade head` + `/health/database`, and verifies the actual committed Alembic revision, required financial database tables and enabled immutable ledger trigger.
 
 ## 3. Staging Environment Coordination Checklist (Week 03)
 
@@ -88,7 +88,7 @@ Configure these secrets in GitHub Repository/Environment Secrets (`staging`) and
 
 ## 5. Database Migrations Procedure
 
-Once `alembic/` and `alembic.ini` are initialized on `main`:
+The initial PostgreSQL migration is committed. The API container applies pending migrations during startup. For subsequent migration releases:
 
 1. **Take a pre-migration snapshot** before applying schema changes:
    ```bash
@@ -128,6 +128,7 @@ If a staging release fails health checks or introduces regressions:
    docker compose -f docker-compose.yml -f docker-compose.staging.yml up -d --build
    ```
 2. **Database Schema Rollback (if a migration ran):**
+   - Review the downgrade operations and verify a recoverable backup before proceeding. The initial migration downgrade removes financial tables and must not be used as a routine rollback.
    - Preferred for minor reversible migration:
      ```bash
      docker compose exec api python -m alembic downgrade -1

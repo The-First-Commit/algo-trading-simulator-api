@@ -5,7 +5,7 @@ Quick-reference operational checklist for starting, verifying, resetting, and re
 ## 1. Pre-Demo Checklist (5 Minutes Before Demo)
 
 1. Confirm Docker Desktop / Docker Engine is running (`docker info`).
-2. Ensure `.env` exists at repository root (`cp .env.example .env`) and `DB_PASSWORD` is non-empty.
+2. Ensure `.env` exists and `DB_PASSWORD` is configured. Copy `.env.example` only if `.env` does not already exist.
 3. Verify ports `3000`, `5432`, and `8000` are free.
 
 ## 2. One-Command Demo Startup
@@ -39,6 +39,8 @@ docker compose up -d --build
    ```
 3. Open Frontend Status Dashboard: `http://127.0.0.1:3000`
 4. Open Swagger UI: `http://127.0.0.1:8000/docs`
+5. Verify the applied migration: `docker compose exec api python -m alembic current`.
+6. Confirm the development database port is restricted to localhost.
 
 ## 4. Recovery & Troubleshooting Playbook
 
@@ -57,7 +59,7 @@ docker compose up -d --build
   ```
 
 ### Case C: Clean Database Reset Between Demo Runs
-- **Warning:** Deletes all local database rows in the `postgres_data` volume.
+- **Warning:** Deletes all local database rows in the `postgres_data` volume. Use only for an explicitly disposable demo environment after confirming there is no data that needs to be preserved.
 - **Recovery:**
   ```bash
   docker compose down -v

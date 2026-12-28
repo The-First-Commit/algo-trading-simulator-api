@@ -1,4 +1,4 @@
-# Release Notes & Known Limitations (Week 04)
+# Release Notes & Known Limitations ? Week 1 Integration Checkpoint
 
 ## 1. Component & Image Versions
 
@@ -26,10 +26,19 @@
 - Staging HTTPS + WebSocket Nginx reverse proxy (`deploy/nginx/staging.conf`, `docker-compose.staging.yml`) and environment-driven `CORSMiddleware` (`app/core/config.py`, `app/main.py`).
 - Consolidated documentation (`README.md`, `docs/LOCAL_SETUP.md`, `docs/DEPLOYMENT.md`, `docs/ARCHITECTURE.md`, `docs/API_EXAMPLES.md`, `docs/DEMO_RUNBOOK.md`).
 
-## 3. Known Limitations
+## 3. Integration Improvements
+
+- Added PostgreSQL ledger migration regression tests.
+- Strengthened negative balance and duplicate initial credit tests.
+- Verified committed database migrations using Docker CI.
+- Restricted published PostgreSQL development access to localhost.
+- Preserved staging proxy-only port exposure.
+- Added automated database port security verification.
+
+## 4. Known Limitations
 
 1. **Feature Routers Pending Merge:** `app/main.py` currently exposes `/health` and `/health/database`. Authentication (`feature/auth`), market data (`feature/market-data`), portfolio (`feature/portfolio`), and trading engine (`feature/trading-engine`) endpoints are not yet merged into `main`.
-2. **Initial Migration Revision Pending:** `alembic.ini` and `alembic/env.py` are bundled into the API container and executed by `scripts/entrypoint.sh` (validated in CI via ephemeral autogenerate/upgrade/downgrade), while the first committed schema revision under `alembic/versions/` awaits final ledger approval.
+2. **Database Migration Foundation:** The committed initial migration `fa0f95be3f5d` is available, including financial integrity constraints and the immutable transaction ledger trigger. Container CI verifies the committed migration, database tables and trigger status.
 3. **Frontend Starter Shell:** `./frontend` currently provides a Vite health-monitoring starter shell ready to be expanded with full trading UI views.
 4. **Staging Host Provisioning:** `docker-compose.staging.yml` and `deploy/nginx/staging.conf` are ready for deployment on Compose v2.24.4+, while live staging VM, DNS domain, and CA-signed TLS certificates require coordination with the project lead.
 5. **Local Verification Scope:** Windows hosts without Docker Desktop cannot execute `docker compose` or live PostgreSQL tests locally until Docker/PostgreSQL is installed; CI executes all tests and container migrations automatically on Ubuntu runners.
