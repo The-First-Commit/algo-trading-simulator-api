@@ -15,11 +15,16 @@ flowchart LR
 
 ## 2. Database Ledger Entity Model
 
-Current models implemented on `feature/database-ledger` (`User`, `Wallet`) and planned downstream domain models:
+Models implemented on `feature/database-ledger` (`User`, `Wallet`, `Asset`, `Holding`, `Transaction`):
 
 ```mermaid
 erDiagram
     USERS ||--|| WALLETS : "owns (uq_wallets_user_id)"
+    WALLETS ||--o{ HOLDINGS : "holds (uq_holdings_wallet_asset)"
+    ASSETS ||--o{ HOLDINGS : "referenced by"
+    WALLETS ||--o{ TRANSACTIONS : "ledger history"
+    ASSETS ||--o{ TRANSACTIONS : "traded asset (nullable for INITIAL_CREDIT)"
+
     USERS {
         uuid id PK
         string full_name
@@ -35,14 +40,42 @@ erDiagram
         string currency "USD"
         datetime created_at
     }
+    ASSETS {
+        uuid id PK
+        string symbol
+        string name
+        string asset_type "STOCK | CRYPTO"
+        string exchange
+        string quote_currency "USD"
+        boolean is_active
+        datetime created_at
+    }
+    HOLDINGS {
+        uuid id PK
+        uuid wallet_id FK "RESTRICT"
+        uuid asset_id FK "RESTRICT"
+        numeric quantity "Numeric(24,8) >= 0"
+        numeric cost_basis "Numeric(24,8) >= 0"
+        datetime created_at
+    }
+    TRANSACTIONS {
+        uuid id PK
+        uuid wallet_id FK "RESTRICT"
+        uuid asset_id FK "RESTRICT (nullable)"
+        string transaction_type "INITIAL_CREDIT | BUY | SELL"
+        numeric quantity "Numeric(24,8)"
+        numeric unit_price "Numeric(24,8)"
+        numeric total_amount "Numeric(24,8) > 0"
+        datetime created_at
+    }
 ```
 
 ## 3. CI/CD Pipeline Flow
 
 ```mermaid
 flowchart TD
-    Push["Push / Pull Request to main"] --> Backend["Job: backend-tests (Python 3.11 + PostgreSQL 16 Service)"]
+    Push["Push / Pull Request to main"] --> Backend["Job: backend-tests (Python 3.11 + Disposable trading_simulator_test DB)"]
     Push --> FrontendBuild["Job: frontend-build (Node 22 + npm ci + vite build)"]
-    Backend --> Containers["Job: container-validation (Compose config + Docker builds)"]
+    Backend --> Containers["Job: container-validation (Staging !reset port check + Compose DB/API + Alembic smoke)"]
     FrontendBuild --> Containers
 ```

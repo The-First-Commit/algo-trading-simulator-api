@@ -14,10 +14,13 @@ COPY requirements.txt .
 RUN python -m pip install --upgrade pip && \
     python -m pip install -r requirements.txt
 
+COPY alembic.ini ./alembic.ini
+COPY alembic ./alembic
 COPY app ./app
 COPY scripts/entrypoint.sh ./scripts/entrypoint.sh
 
-RUN sed -i 's/\r$//' ./scripts/entrypoint.sh && \
+RUN mkdir -p ./alembic/versions && \
+    sed -i 's/\r$//' ./scripts/entrypoint.sh && \
     chmod +x ./scripts/entrypoint.sh && \
     chown -R appuser:appuser /app
 

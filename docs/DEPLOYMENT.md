@@ -7,9 +7,9 @@ Container builds, Docker Compose orchestration, GitHub Actions CI, staging rever
 ### API Image (`Dockerfile`)
 - Base: `python:3.11-slim`
 - Runs as non-root `appuser`
-- Installs `requirements.txt` and copies `app/` and `scripts/entrypoint.sh`
+- Installs `requirements.txt` and copies `alembic.ini`, `alembic/`, `app/`, and `scripts/entrypoint.sh`
 - Built-in Python `HEALTHCHECK` against `http://127.0.0.1:8000/health`
-- Entrypoint (`scripts/entrypoint.sh`) automatically runs `python -m alembic upgrade head` when `alembic.ini` and `alembic/` exist before starting `uvicorn`
+- Entrypoint (`scripts/entrypoint.sh`) fails closed if `alembic.ini` or `alembic/` is missing and runs `python -m alembic upgrade head` before starting `uvicorn`
 
 ### Frontend Image (`frontend/Dockerfile`)
 - Multi-stage build: `node:22-alpine` (`npm ci && npm run build`) -> `nginx:1.27-alpine`
@@ -33,15 +33,16 @@ Services started:
 Triggered on every push to `main`, `feature/**`, `chore/**`, `qa/**`, and on pull requests targeting `main`:
 
 1. **`backend-tests`**:
-   - Starts an isolated `postgres:16-alpine` service container (`trading_simulator` / `trading_user`) with `pg_isready` health check.
+   - Starts an isolated `postgres:16-alpine` service container and creates a separate disposable test database (`trading_simulator_test`).
    - Installs Python 3.11 and `requirements-dev.txt`.
-   - Runs `python -m pytest -v` with `RUN_POSTGRES_TESTS=1`, executing both SQLite unit tests and live PostgreSQL integration tests (`tests/test_postgres_integration.py`).
+   - Runs `python -m pytest -v` with `RUN_POSTGRES_TESTS=1` and `TEST_DB_NAME=trading_simulator_test` (using per-test isolated PostgreSQL schemas; never touches `trading_simulator`).
 2. **`frontend-build`**:
    - Sets up Node.js 22 with `npm` lockfile caching (`frontend/package-lock.json`).
    - Runs `npm ci` and `npm run build` in `frontend/`.
 3. **`container-validation`**:
-   - Runs `docker compose -f docker-compose.yml config --quiet`.
-   - Builds both `algo-trading-api:ci` and `algo-trading-frontend:ci` images.
+   - Validates `docker compose -f docker-compose.yml config --quiet`.
+   - Validates the merged staging config (`docker compose -f docker-compose.yml -f docker-compose.staging.yml config --format json`) to assert that `db`, `api`, and `frontend` publish **zero** host ports and only `proxy` exposes `80` and `443`.
+   - Builds the frontend and API containers, starts `db` and `api`, verifies `scripts/entrypoint.sh` executes `alembic upgrade head` + `/health/database`, and runs an ephemeral container migration smoke test (`revision --autogenerate`, `upgrade head`, `downgrade base`).
 
 ## 3. Staging Environment Coordination Checklist (Week 03)
 
@@ -55,11 +56,13 @@ Before launching the staging preview, coordinate the following items with the pr
 
 ### Launch Staging Overlay
 
+Requires **Docker Compose v2.24.4+** (needed for `ports: !reset []` merge clearing):
+
 ```bash
 docker compose -f docker-compose.yml -f docker-compose.staging.yml up -d --build
 ```
 
-`docker-compose.staging.yml` removes public host port bindings on `db`, `api`, and `frontend`, enforces required environment variables (`DB_PASSWORD`, `JWT_SECRET_KEY`, `CORS_ORIGINS`), and exposes only the TLS `proxy` (`deploy/nginx/staging.conf`) on ports `80` and `443`.
+`docker-compose.staging.yml` uses `ports: !reset []` to clear public host port bindings on `db`, `api`, and `frontend`, enforces required environment variables (`DB_PASSWORD`, `JWT_SECRET_KEY`, `CORS_ORIGINS`), and exposes only the TLS `proxy` (`deploy/nginx/staging.conf`) on ports `80` and `443`.
 
 ## 4. HTTPS, WebSocket Forwarding & CORS
 

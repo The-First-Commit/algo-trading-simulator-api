@@ -44,7 +44,23 @@ jobs:
       - name: Install backend dependencies
         run: python -m pip install --upgrade pip && python -m pip install -r requirements-dev.txt
 
-      - name: Run unit and PostgreSQL integration tests
+      - name: Create disposable PostgreSQL test database
+        run: |
+          python - <<'PY'
+          import psycopg
+          with psycopg.connect(
+              host="127.0.0.1",
+              port=5432,
+              dbname="trading_simulator",
+              user="trading_user",
+              password="ci_test_password",
+              autocommit=True,
+          ) as conn:
+              conn.execute("DROP DATABASE IF EXISTS trading_simulator_test")
+              conn.execute("CREATE DATABASE trading_simulator_test")
+          PY
+
+      - name: Run unit and isolated PostgreSQL integration tests
         env:
           APP_ENV: test
           DB_HOST: 127.0.0.1
@@ -52,6 +68,11 @@ jobs:
           DB_NAME: trading_simulator
           DB_USER: trading_user
           DB_PASSWORD: ci_test_password
+          TEST_DB_HOST: 127.0.0.1
+          TEST_DB_PORT: "5432"
+          TEST_DB_NAME: trading_simulator_test
+          TEST_DB_USER: trading_user
+          TEST_DB_PASSWORD: ci_test_password
           CORS_ORIGINS: http://localhost:3000,http://localhost:5173
           RUN_POSTGRES_TESTS: "1"
         run: python -m pytest -v
@@ -80,7 +101,7 @@ jobs:
         run: npm run build
 
   container-validation:
-    name: Container & Compose Validation
+    name: Container, Staging Ports & Migration Validation
     runs-on: ubuntu-latest
     needs: [backend-tests, frontend-build]
 
@@ -88,13 +109,78 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Validate Compose configuration
+      - name: Verify Docker Compose version supports !reset
+        run: docker compose version
+
+      - name: Validate dev Compose configuration
         env:
           DB_PASSWORD: ci_validation_password
         run: docker compose -f docker-compose.yml config --quiet
 
-      - name: Build API container image
-        run: docker build -t algo-trading-api:ci .
+      - name: Validate merged staging Compose exposes only proxy ports (80, 443)
+        env:
+          DB_NAME: trading_simulator
+          DB_USER: trading_user
+          DB_PASSWORD: ci_validation_password
+          JWT_SECRET_KEY: ci_validation_jwt_secret
+          CORS_ORIGINS: https://staging.example.com
+        run: |
+          docker compose -f docker-compose.yml -f docker-compose.staging.yml config --format json > merged-staging.json
+          python - <<'PY'
+          import json
+          cfg = json.load(open("merged-staging.json", encoding="utf-8"))
+          services = cfg["services"]
+          for internal in ("db", "api", "frontend"):
+              ports = services[internal].get("ports") or []
+              assert len(ports) == 0, f"Staging service {internal!r} unexpectedly publishes ports: {ports}"
+          proxy_ports = sorted(int(p["published"]) for p in (services["proxy"].get("ports") or []))
+          assert proxy_ports == [80, 443], f"Expected proxy ports [80, 443], got {proxy_ports}"
+          print("Merged staging port isolation verified:", proxy_ports)
+          PY
+          rm -f merged-staging.json
 
       - name: Build Frontend container image
         run: docker build -t algo-trading-frontend:ci ./frontend
+
+      - name: Start DB and API containers and verify Alembic migration workflow
+        env:
+          DB_NAME: trading_simulator
+          DB_USER: trading_user
+          DB_PASSWORD: ci_container_password
+          CORS_ORIGINS: http://localhost:3000,http://localhost:5173
+        run: |
+          trap 'docker compose logs --tail=80 || true; docker compose down -v || true' EXIT
+          docker compose up -d --build db api
+
+          for i in $(seq 1 30); do
+            status=$(docker inspect --format='{{.State.Health.Status}}' algo-trading-api 2>/dev/null || echo "starting")
+            if [ "$status" = "healthy" ]; then
+              break
+            fi
+            sleep 2
+          done
+          [ "$status" = "healthy" ]
+
+          curl -fsS http://127.0.0.1:8000/health
+          curl -fsS http://127.0.0.1:8000/health/database
+          docker compose logs api | grep -q "Running Alembic migrations..."
+
+          docker compose exec -T api test -f /app/alembic.ini
+          docker compose exec -T api test -f /app/alembic/env.py
+          docker compose exec -T api python -m alembic heads
+          docker compose exec -T api python -m alembic current
+
+          # Ephemeral end-to-end Alembic autogenerate + upgrade + downgrade inside container
+          docker compose exec -T api sh -c '
+            set -eu
+            rm -rf /tmp/alembic_smoke
+            mkdir -p /tmp/alembic_smoke
+            cp /app/alembic.ini /tmp/alembic_smoke/alembic.ini
+            cp -r /app/alembic /tmp/alembic_smoke/alembic
+            mkdir -p /tmp/alembic_smoke/alembic/versions
+            python -m alembic -c /tmp/alembic_smoke/alembic.ini revision --autogenerate -m "ci_smoke"
+            python -m alembic -c /tmp/alembic_smoke/alembic.ini upgrade head
+            python -m alembic -c /tmp/alembic_smoke/alembic.ini current
+            python -m alembic -c /tmp/alembic_smoke/alembic.ini downgrade base
+            rm -rf /tmp/alembic_smoke
+          '

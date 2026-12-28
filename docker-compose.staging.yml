@@ -1,17 +1,17 @@
-# Staging preview overlay:
+# Staging preview overlay (requires Docker Compose v2.24.4+ for !reset):
 #   docker compose -f docker-compose.yml -f docker-compose.staging.yml up -d --build
 # Requires staging secrets and TLS certs in ./deploy/nginx/certs/
 
 services:
   db:
-    ports: []
+    ports: !reset []
     environment:
       POSTGRES_DB: ${DB_NAME:?DB_NAME must be set for staging}
       POSTGRES_USER: ${DB_USER:?DB_USER must be set for staging}
       POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD must be set for staging}
 
   api:
-    ports: []
+    ports: !reset []
     environment:
       APP_ENV: staging
       DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD must be set for staging}
@@ -19,7 +19,7 @@ services:
       CORS_ORIGINS: ${CORS_ORIGINS:?CORS_ORIGINS must be set for staging}
 
   frontend:
-    ports: []
+    ports: !reset []
 
   proxy:
     image: nginx:1.27-alpine

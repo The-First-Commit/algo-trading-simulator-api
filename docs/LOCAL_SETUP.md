@@ -106,6 +106,16 @@ Open Swagger UI at `http://127.0.0.1:8000/docs` and check:
 - `GET /health` -> `200 {"status": "ok"}`
 - `GET /health/database` -> `200 {"status": "ok"}` (when PostgreSQL is running and `.env` is configured) or `503 {"detail": "Database unavailable"}`
 
+### Running PostgreSQL Integration Tests Safely
+
+`tests/test_postgres_integration.py` never drops tables from your normal `DB_NAME` (`trading_simulator`). To run live PostgreSQL integration tests locally, create a dedicated disposable test database (e.g., `trading_simulator_test`) and set `TEST_DB_NAME`:
+
+```bash
+TEST_DB_NAME=trading_simulator_test RUN_POSTGRES_TESTS=1 python -m pytest -v
+```
+
+If `TEST_DB_NAME` is unset or matches `DB_NAME`, the test suite **fails closed** with a `RuntimeError`.
+
 ### Frontend Dev Server
 
 ```bash
