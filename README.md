@@ -2,66 +2,52 @@
 
 A FastAPI backend for simulated stock and cryptocurrency trading with virtual funds. No real orders are placed.
 
+## Current progress — Week 1
+
+- FastAPI application and PostgreSQL health checks.
+- SQLAlchemy models: User, Wallet, Asset, Holding and Transaction.
+- Exact decimal financial fields, balance and quantity constraints, and unique initial wallet credit.
+- Versioned PostgreSQL schema via Alembic, including a trigger that rejects UPDATE, DELETE and TRUNCATE on transaction history.
+- Automated unit tests and isolated live PostgreSQL migration tests in GitHub Actions.
+
+JWT authentication, live prices, buy/sell services, portfolio aggregation, row-locking and WebSocket streams remain planned. Database rollback tests verify the database-layer foundation; they do not yet prove end-to-end trading concurrency.
+
 ## Run locally
 
-Install Python 3.11+ and run these commands from the repository root in a virtual environment:
-
-    python -m pip install -r requirements-dev.txt
-    python -m pytest -q
-    python -m uvicorn app.main:app --reload
-
-Open [Swagger UI](http://127.0.0.1:8000/docs). GET /health returns HTTP 200 and {"status":"ok"}. This checks the API process only. No database or credentials are required yet.
-
-## Structure
-
-- app/main.py assembles the API. Put routes in app/api and validation in app/schemas.
-- app/core holds configuration and authentication. Use app/db for sessions and app/models for persistent records.
-- app/services holds business logic and external integrations.
-- tests holds automated checks.
-
-## Planned features
-
-JWT authentication, PostgreSQL and SQLAlchemy ledgers, live quotes, simulated orders, portfolio valuation and WebSocket price updates are not implemented yet.
-
-Use decimal amounts and lock account rows before checking balances. Commit cash, holdings and ledger changes in one transaction. Verify rollback and concurrent orders against PostgreSQL.
-
-## Collaboration
-
-Use a feature branch and submit a pull request with setup notes and the related issue. The project lead handles testing and bug fixes before merge. Never commit secrets or local environment files.
-## PostgreSQL Database Setup
-
-The application uses PostgreSQL with SQLAlchemy ORM
-and the Psycopg database driver.
-
-### Database Configuration
-
-1. Create a PostgreSQL database named `trading_simulator`.
-2. Create a dedicated database user named `trading_user`.
-3. Copy `.env.example` to `.env`.
-4. Configure your local database password.
-5. Install the required dependencies.
+Install Python 3.11+ and PostgreSQL. Create a database named `trading_simulator` and a dedicated login `trading_user` with permission to create tables in that database. Copy `.env.example` to `.env` and enter the local database settings and password. From the repository root in a virtual environment:
 
 ```bash
 python -m pip install -r requirements-dev.txt
+python -m alembic upgrade head
+python -m alembic current
+python -m uvicorn app.main:app --reload
 ```
 
-### Health Endpoints
+Open [Swagger UI](http://127.0.0.1:8000/docs).
 
 | Endpoint | Description |
 |----------|-------------|
-| GET /health | Application health check |
-| GET /health/database | PostgreSQL connectivity check |
+| GET /health | API process health (no database connection needed) |
+| GET /health/database | PostgreSQL connectivity (HTTP 503 if unavailable) |
 
-The database health endpoint returns HTTP 503 when
-the database is unavailable.
-
-### Testing
+## Testing
 
 ```bash
 python -m pytest -v
 ```
 
-### Security
+The normal suite skips the live migration tests unless explicitly enabled. The PostgreSQL migration verification workflow creates a fresh, disposable database named `trading_simulator_migration_test` and runs all tests. It verifies the real committed migration, ledger immutability, exact decimals, constraints and rollback. Never use a project or production database for integration tests.
 
-Never commit the actual `.env` file or database credentials
-to version control.
+## Structure
+
+- `app/main.py` — API and health endpoints.
+- `app/core/` — environment configuration and future authentication.
+- `app/db/` — SQLAlchemy sessions.
+- `app/models/` — financial domain models.
+- `alembic/` — versioned PostgreSQL schema migrations.
+- `app/api/`, `app/schemas/`, `app/services/` — routes, validation and business logic.
+- `tests/` — unit and migration integration checks.
+
+## Collaboration and security
+
+Use a feature branch and submit a pull request with setup notes and testing evidence. The project lead reviews the changes before merge. Never commit the actual `.env` file or credentials. The append-only trigger protects against ordinary ledger mutations, not privileged database administrators who can change the schema.
