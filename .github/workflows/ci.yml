@@ -157,11 +157,37 @@ jobs:
         run: docker compose version
 
       # Validate the development Compose configuration.
-      - name: Validate dev Compose configuration
+      - name: Validate dev Compose configuration and database port security
         env:
           DB_PASSWORD: ci_validation_password
 
-        run: docker compose -f docker-compose.yml config --quiet
+        run: |
+          docker compose -f docker-compose.yml config --quiet
+
+          docker compose -f docker-compose.yml config --format json > dev-compose.json
+
+          python - <<'PY'
+          import json
+
+          with open("dev-compose.json", encoding="utf-8") as config_file:
+              config = json.load(config_file)
+
+          database_ports = config["services"]["db"].get("ports") or []
+
+          assert database_ports, (
+              "Database port configuration is missing"
+          )
+
+          # Verify all published PostgreSQL ports use localhost.
+          for port in database_ports:
+              assert port.get("host_ip") == "127.0.0.1", (
+                  "PostgreSQL must be bound to localhost"
+              )
+
+          print("Development database port isolation: VERIFIED")
+          PY
+
+          rm -f dev-compose.json
 
       # Ensure only the staging reverse proxy publishes host ports.
       - name: Validate merged staging Compose exposes only proxy ports (80, 443)

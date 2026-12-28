@@ -1,48 +1,85 @@
+
 services:
+
+  # ============================================================
+  # POSTGRESQL DATABASE SERVICE
+  # ============================================================
+
   db:
     image: postgres:16-alpine
     container_name: algo-trading-db
     restart: unless-stopped
+
+    # Load database configuration from environment variables.
     environment:
       POSTGRES_DB: ${DB_NAME:-trading_simulator}
       POSTGRES_USER: ${DB_USER:-trading_user}
       POSTGRES_PASSWORD: ${DB_PASSWORD:-local_dev_password}
+
+    # Restrict published PostgreSQL access to the local computer.
     ports:
-      - "${DB_PORT:-5432}:5432"
+      - "127.0.0.1:${DB_PORT:-5432}:5432"
+
+    # Preserve database data across container restarts.
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ./docker/postgres/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+
+    # Verify that PostgreSQL is ready to accept connections.
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      test:
+        [
+          "CMD-SHELL",
+          "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}",
+        ]
       interval: 5s
       timeout: 5s
       retries: 10
       start_period: 5s
+
     networks:
       - trading_net
+
+  # ============================================================
+  # FASTAPI BACKEND SERVICE
+  # ============================================================
 
   api:
     build:
       context: .
       dockerfile: Dockerfile
+
     container_name: algo-trading-api
     restart: unless-stopped
+
+    # Start the API only after the database becomes healthy.
     depends_on:
       db:
         condition: service_healthy
+
+    # Configure the backend application environment.
     environment:
       APP_ENV: ${APP_ENV:-development}
       APP_HOST: 0.0.0.0
       APP_PORT: 8000
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
+
+      # Connect through Docker's internal network.
       DB_HOST: db
       DB_PORT: 5432
+
       DB_NAME: ${DB_NAME:-trading_simulator}
       DB_USER: ${DB_USER:-trading_user}
       DB_PASSWORD: ${DB_PASSWORD:-local_dev_password}
+
+      # Configure permitted frontend origins.
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000,http://localhost:5173}
+
+    # Publish the FastAPI application port.
     ports:
       - "${APP_PORT:-8000}:8000"
+
+    # Verify that the API can communicate with PostgreSQL.
     healthcheck:
       test:
         [
@@ -51,32 +88,54 @@ services:
           "-c",
           "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/database', timeout=3)",
         ]
+
       interval: 15s
       timeout: 5s
       retries: 5
       start_period: 15s
+
     networks:
       - trading_net
+
+  # ============================================================
+  # FRONTEND APPLICATION SERVICE
+  # ============================================================
 
   frontend:
     build:
       context: ./frontend
       dockerfile: Dockerfile
+
+      # Configure frontend API and WebSocket routes.
       args:
         VITE_API_BASE_URL: /api
         VITE_WS_URL: /ws
+
     container_name: algo-trading-frontend
     restart: unless-stopped
+
+    # Start the frontend after the backend becomes healthy.
     depends_on:
       api:
         condition: service_healthy
+
+    # Publish the frontend application port.
     ports:
       - "${FRONTEND_PORT:-3000}:80"
+
     networks:
       - trading_net
 
+# ============================================================
+# PERSISTENT DATABASE STORAGE
+# ============================================================
+
 volumes:
   postgres_data:
+
+# ============================================================
+# INTERNAL APPLICATION NETWORK
+# ============================================================
 
 networks:
   trading_net:
