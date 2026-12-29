@@ -12,7 +12,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from app.api.auth import router as auth_router
 from app.core.config import get_settings
 from app.db.database import get_engine
-
+from app.api.portfolio import router as portfolio_router
 
 # Initialize the FastAPI application
 app = FastAPI(
@@ -72,3 +72,8 @@ def database_health() -> dict[str, str]:
         ) from None
     # Register authentication endpoints
 app.include_router(auth_router)
+# Register authentication endpoints
+app.include_router(auth_router)
+
+# Register portfolio endpoints
+app.include_router(portfolio_router)
