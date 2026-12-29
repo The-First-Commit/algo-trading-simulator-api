@@ -112,13 +112,17 @@ function AuthScreen({ onLogin, notice }) {
         <Brand />
 
         <div className="hero-content">
-          <span className="eyebrow">PAPER TRADING PLATFORM</span>
+          <span className="eyebrow">A smarter way to learn trading</span>
 
-          <h1>Explore markets.<br />Trade virtually.</h1>
+          <h1>
+            Explore at your pace.<br />
+            <span className="hero-accent">
+              Learn with every trade.
+            </span>
+          </h1>
 
           <p>
-            Practice stock and cryptocurrency trading
-            without risking real money.
+            Discover the world of stocks and cryptocurrencies, build your virtual portfolio, and develop your trading skills.
           </p>
 
           <div className="chart-illustration">

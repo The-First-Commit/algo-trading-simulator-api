@@ -319,3 +319,60 @@ input {
   .auth-card { padding: 24px; }
   .chart-illustration { padding: 14px; }
 }
+
+
+/* Trade.Uzee warm premium login theme */
+
+:root {
+    font-family: "Manrope", sans-serif;
+    font-variant-numeric: tabular-nums;
+}
+
+.hero-panel {
+    background: linear-gradient(
+        135deg, #191817, #242018, #352a1b
+    );
+}
+
+.hero-content h1 {
+    font-family: "Playfair Display", Georgia, serif;
+    font-weight: 500;
+    font-size: clamp(32px, 4vw, 58px);
+    line-height: 1.2;
+    letter-spacing: -1px;
+    color: #f8f1e4;
+}
+
+.hero-accent {
+    color: #e2bd76;
+}
+
+.hero-content p {
+    color: #d6cdbc;
+}
+
+.chart-illustration {
+    background: #211e18;
+    border-color: #665335;
+}
+
+.feature-strip span,
+.auth-switch button {
+    color: #e2bd76;
+}
+
+.auth-card {
+    border-color: #40372b;
+}
+
+.auth-card input {
+    background: #111112;
+    border-color: #494134;
+}
+
+.primary-button {
+    background: linear-gradient(
+        110deg, #c4a05c, #e2bd76
+    );
+    color: #18140e;
+}
