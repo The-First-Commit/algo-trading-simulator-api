@@ -1,3 +1,4 @@
+import Dashboard from "./Dashboard";
 import { useEffect, useState } from "react";
 import {
   Activity,
@@ -307,95 +308,6 @@ function AuthScreen({ onLogin, notice }) {
 
 // Authenticated application foundation.
 // Financial data will be connected in upcoming modules.
-function Dashboard({ session, onLogout }) {
-  const [page, setPage] = useState("overview");
-  const user = session.profile;
-
-  return (
-    <div className="dashboard-layout">
-
-      <aside className="sidebar">
-        <Brand />
-
-        <nav aria-label="Main navigation">
-          <button
-            className={page === "overview" ? "selected" : ""}
-            onClick={() => setPage("overview")}
-          >
-            <LayoutDashboard size={20} />
-            Overview
-          </button>
-
-          <button
-            className={page === "profile" ? "selected" : ""}
-            onClick={() => setPage("profile")}
-          >
-            <UserRound size={20} />
-            My account
-          </button>
-        </nav>
-
-        <button className="logout" onClick={onLogout}>
-          <LogOut size={18} />
-          Sign out
-        </button>
-      </aside>
-
-      <main className="dashboard-main">
-
-        <header className="dashboard-header">
-          <div>
-            <span className="eyebrow">VIRTUAL TRADING</span>
-            <h1>
-              {page === "overview"
-                ? `Welcome, ${user.full_name}`
-                : "My account"}
-            </h1>
-          </div>
-
-          <span className="active-badge">
-            <Activity size={16} /> Account active
-          </span>
-        </header>
-
-        {page === "overview" ? (
-          <div className="summary-grid">
-            <article className="summary-card blue">
-              <ShieldCheck size={24} />
-              <h3>Authentication</h3>
-              <strong>Verified</strong>
-              <p>Your secure session is active.</p>
-            </article>
-
-            <article className="summary-card purple">
-              <Wallet size={24} />
-              <h3>Virtual portfolio</h3>
-              <strong>Not yet connected</strong>
-              <p>Portfolio API integration is upcoming.</p>
-            </article>
-
-            <article className="summary-card green">
-              <ChartNoAxesCombined size={24} />
-              <h3>Market explorer</h3>
-              <strong>Coming next</strong>
-              <p>Financial price integration is in development.</p>
-            </article>
-          </div>
-        ) : (
-          <article className="profile-card">
-            <UserRound size={32} />
-            <h2>{user.full_name}</h2>
-            <p>{user.email}</p>
-            <p>Account status: {user.is_active ? "Active" : "Inactive"}</p>
-          </article>
-        )}
-
-      </main>
-    </div>
-  );
-}
-
-
 export default function App() {
   const [session, setSession] = useState(null);
   const [notice, setNotice] = useState("");
