@@ -9,7 +9,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
-
+from app.api.auth import router as auth_router
 from app.core.config import get_settings
 from app.db.database import get_engine
 
@@ -70,3 +70,5 @@ def database_health() -> dict[str, str]:
             status_code=503,
             detail="Database unavailable",
         ) from None
+    # Register authentication endpoints
+app.include_router(auth_router)
