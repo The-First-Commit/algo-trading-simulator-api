@@ -11,3 +11,10 @@ psycopg[binary]>=3.2,<4
 
 # Environment Configuration Management
 pydantic-settings>=2.5,<3
+
+# Authentication and Password Security
+PyJWT>=2.10,<3
+pwdlib[argon2]>=0.2,<1
+
+# Email Address Validation
+email-validator>=2,<3

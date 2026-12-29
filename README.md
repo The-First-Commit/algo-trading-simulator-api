@@ -18,7 +18,7 @@ The platform uses virtual funds for simulated trading. No real financial transac
 | Containerization | Docker and Docker Compose |
 | Reverse Proxy | Nginx |
 | CI/CD | GitHub Actions |
-| Authentication | JWT (Planned) |
+| Authentication | JWT (HS256) and Argon2 |
 
 ## Current Development Progress
 
@@ -46,7 +46,15 @@ The platform uses virtual funds for simulated trading. No real financial transac
 - Environment-based CORS configuration.
 - Deployment and architecture documentation.
 
-Combined database and DevOps integration is currently under verification.
+### Authentication Foundation
+
+- Argon2 password hashing and verification.
+- JWT signing, expiry and validation.
+- User registration, login and protected profile APIs.
+- Atomic account, USD 10,000 virtual wallet and initial credit creation.
+- PostgreSQL concurrent registration verification.
+
+Market data, trading, portfolio APIs and the full frontend dashboard remain under development.
 
 ## Repository Structure
 
@@ -91,7 +99,9 @@ Requirements:
 
 Create a PostgreSQL database named `trading_simulator` and a dedicated database user named `trading_user` with appropriate schema permissions.
 
-Copy `.env.example` to `.env` and configure your local database credentials.
+Copy `.env.example` to `.env` and configure your local database credentials. Do not overwrite an existing `.env`.
+
+Generate a cryptographically random 64-character hexadecimal signing key using Python's `secrets.token_hex(32)` and save it as `JWT_SECRET_KEY` in the ignored `.env` file. Keep it private. Access tokens expire after 30 minutes by default. Docker Compose forwards these settings to the backend container.
 
 Install dependencies:
 
@@ -149,6 +159,9 @@ The backend container applies Alembic migrations during startup.
 |---|---|---|
 | GET | `/health` | Application health check |
 | GET | `/health/database` | PostgreSQL connectivity check |
+| POST | `/auth/register` | Create user, virtual wallet and initial ledger credit |
+| POST | `/auth/login` | Verify credentials and issue JWT |
+| GET | `/auth/me` | Retrieve authenticated user profile |
 
 The database health endpoint returns HTTP 503 when the database is unavailable.
 
@@ -186,6 +199,9 @@ Coverage includes:
 - Database rollback.
 - PostgreSQL migration verification.
 - CORS configuration.
+- Password hashing and JWT validation.
+- Registration, login and protected-profile API tests.
+- Concurrent registration on an isolated PostgreSQL database.
 
 Live PostgreSQL tests require explicitly configured disposable test databases. Never execute migration integration tests against the normal project database or a production database.
 
@@ -211,8 +227,11 @@ GitHub Actions provides isolated PostgreSQL verification, frontend builds and co
 - [x] Financial database models
 - [x] Database migrations
 - [x] Ledger integrity tests
-- [ ] JWT authentication
-- [ ] Registration and login APIs
+- [x] JWT authentication
+- [x] Registration and login APIs
+- [x] Protected profile API
+- [x] Atomic wallet and initial credit creation
+- [x] Authentication and PostgreSQL concurrent registration verification
 
 ### Week 2 — Market Data Integration
 
