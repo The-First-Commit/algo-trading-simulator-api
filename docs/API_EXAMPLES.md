@@ -1,4 +1,4 @@
-# Consolidated API Examples (Week 04)
+# Trading Simulator API Examples
 
 This reference separates **currently implemented endpoints** from **planned module contracts** being developed on sibling feature branches.
 
@@ -48,23 +48,53 @@ Expected response when PostgreSQL is unreachable or unconfigured (`503 Service U
 
 ---
 
-## 2. Planned Module API Contracts (Pending Feature Branch Merges)
+### Registration: `POST /auth/register`
 
-> **Status Note:** The routes below correspond to open team feature branches (`feature/auth`, `feature/market-data`, `feature/portfolio`, `feature/trading-engine`) and are **not yet registered** in `app/main.py` on this branch. Exact field names may adjust as those PRs are reviewed.
+Example JSON (local demo credentials only):
 
-### Authentication (`feature/auth`)
+```json
+{"full_name": "Demo Trader", "email": "demo@example.com", "password": "Demo-only-long-password!"}
+```
+
+HTTP 201 returns public user and wallet objects. The wallet starts with USD 10000 in simulated funds; the decimal balance is serialized as a string. User, wallet and initial credit are committed atomically. No password or password hash is included.
+
+Duplicate email returns HTTP 409; invalid input returns HTTP 422. User-supplied initial balances are rejected.
+
+### Login: `POST /auth/login`
+
+```json
+{"email": "demo@example.com", "password": "Demo-only-long-password!"}
+```
+
+HTTP 200 example response:
+
+```json
+{"access_token": "<ACCESS_TOKEN>", "token_type": "bearer", "expires_in": 1800}
+```
+
+Invalid credentials and inactive accounts return HTTP 401. The expiry shown is the default, in seconds.
+
+### Protected profile: `GET /auth/me`
 
 ```bash
-# Register user
-curl -X POST http://127.0.0.1:8000/auth/register \
-  -H "Content-Type: application/json" \
-  -d '{"full_name": "Alex Trader", "email": "alex@example.com", "password": "StrongPassword!123"}'
-
-# Login for JWT access token
-curl -X POST http://127.0.0.1:8000/auth/login \
-  -H "Content-Type: application/json" \
-  -d '{"email": "alex@example.com", "password": "StrongPassword!123"}'
+curl -s http://127.0.0.1:8000/auth/me -H "Authorization: Bearer <ACCESS_TOKEN>"
 ```
+
+HTTP 200 returns the public user profile. Missing or invalid tokens and inactive accounts return HTTP 401.
+
+### Authentication security and testing
+
+- Registration uses Argon2 password hashing and a minimum password length of 15 characters.
+- HS256 access tokens use an environment-based signing key and expire in 30 minutes by default.
+- Store a random 64-character hexadecimal `JWT_SECRET_KEY` only in the ignored `.env`; never publish JWTs or real credentials.
+- Use HTTPS when deployed outside localhost.
+- Local PostgreSQL registration, login and profile smoke tests passed. Concurrent registration is verified using the disposable migration CI database.
+- Refresh tokens, token revocation and advanced login rate limiting are not implemented yet.
+
+---
+## 2. Planned Module API Contracts (Pending Feature Branch Merges)
+
+> **Status Note:** The routes below correspond to open team feature branches (`feature/market-data`, `feature/portfolio`, `feature/trading-engine`) and are **not yet registered** in `app/main.py` on this branch. Exact field names may adjust as those PRs are reviewed.
 
 ### Wallet & Portfolio (`feature/database-ledger`, `feature/portfolio`)
 
