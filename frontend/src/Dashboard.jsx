@@ -21,6 +21,7 @@ import {
   Activity,
 } from "lucide-react";
 
+import PortfolioOverview from "./PortfolioOverview";
 import "./dashboard.css";
 
 // Navigation structure for the complete trading platform.
@@ -56,114 +57,6 @@ const navigation = [
     ],
   },
 ];
-
-// Reusable card for displaying financial metrics.
-function MetricCard({ title, value, description, color, Icon }) {
-  return (
-    <article
-      className="uzee-metric"
-      style={{ "--accent": color }}
-    >
-      <div className="uzee-metric-top">
-        <span>{title}</span>
-        <Icon size={19} />
-      </div>
-
-      <strong>{value}</strong>
-      <small>{description}</small>
-    </article>
-  );
-}
-
-// Placeholder until real portfolio data is connected.
-function Overview() {
-  return (
-    <>
-      <div className="uzee-metrics">
-        <MetricCard
-          title="Portfolio value"
-          value="—"
-          description="Market valuation pending"
-          color="#d9b568"
-          Icon={Wallet}
-        />
-
-        <MetricCard
-          title="Buying power"
-          value="—"
-          description="Wallet API pending"
-          color="#60a5fa"
-          Icon={Wallet}
-        />
-
-        <MetricCard
-          title="Total return"
-          value="—"
-          description="Performance data pending"
-          color="#34d399"
-          Icon={ChartNoAxesCombined}
-        />
-
-        <MetricCard
-          title="Invested value"
-          value="—"
-          description="Holdings API pending"
-          color="#a78bfa"
-          Icon={ChartPie}
-        />
-      </div>
-
-      <div className="uzee-dashboard-grid">
-        <section className="uzee-panel">
-          <h2>Portfolio performance</h2>
-          <div className="uzee-chart-empty">
-            <ChartNoAxesCombined size={42} />
-            <h3>Performance history</h3>
-            <p>Portfolio history will appear here after integration.</p>
-          </div>
-        </section>
-
-        <section className="uzee-panel">
-          <h2>Asset allocation</h2>
-
-          <div className="uzee-allocation">
-            <div className="uzee-empty-donut" />
-
-            <div>
-              <h3>Portfolio breakdown</h3>
-              <p>Allocation data is not yet available.</p>
-            </div>
-          </div>
-        </section>
-      </div>
-
-      <section className="uzee-panel">
-        <h2>Portfolio holdings</h2>
-
-        <div className="uzee-table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Asset</th>
-                <th>Quantity</th>
-                <th>Market value</th>
-                <th>Profit / Loss</th>
-                <th>Weight</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td colSpan={5}>
-                  Holdings data is not yet connected.
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </section>
-    </>
-  );
-}
 
 export default function Dashboard({ session, onLogout }) {
   const [page, setPage] = useState("overview");
@@ -252,8 +145,8 @@ export default function Dashboard({ session, onLogout }) {
 
         </header>
 
-        {page === "overview" ? (
-          <Overview />
+        {["overview", "portfolio"].includes(page) ? (
+          <PortfolioOverview token={session.token} />
         ) : page === "profile" ? (
           <section className="uzee-panel">
             <h2>Account information</h2>

@@ -76,3 +76,6 @@ export const loginUser = body =>
 
 export const getProfile = token =>
   apiRequest("/auth/me", { token });
+// Fetch the authenticated user's portfolio summary.
+export const getPortfolio = token =>
+  apiRequest("/portfolio/summary", { token });

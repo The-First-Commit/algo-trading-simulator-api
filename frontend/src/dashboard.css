@@ -329,3 +329,92 @@
     padding: 16px;
   }
 }
+/* Live portfolio integration */
+
+.uzee-portfolio-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 18px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.uzee-live-donut {
+  width: 112px;
+  height: 112px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.uzee-donut-center {
+  width: 84px;
+  height: 84px;
+  border-radius: 50%;
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.uzee-donut-center strong {
+  font-size: 24px;
+  color: var(--text);
+}
+
+.uzee-donut-center small {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.uzee-allocation-legend {
+  flex: 1;
+  min-width: 150px;
+}
+
+.uzee-allocation-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 0;
+  font-size: 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.uzee-allocation-item strong {
+  margin-left: auto;
+  color: var(--text);
+}
+
+.uzee-allocation-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.uzee-metric strong {
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
+.uzee-spinner {
+  animation: uzee-spin 1s linear infinite;
+}
+
+@keyframes uzee-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .uzee-spinner {
+    animation: none;
+  }
+}
