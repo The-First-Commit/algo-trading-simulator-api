@@ -19,7 +19,18 @@ from app.db.database import Base, get_db
 from app.main import app
 from app.models import Asset
 from app.services.asset_catalog import seed_assets
+from datetime import date, datetime, timezone
+from decimal import Decimal
 
+from app.services.price_cache import (
+    CachedQuote,
+    get_price_cache,
+)
+
+from app.services.pricing import (
+    PriceQuote,
+    PricingError,
+)
 
 @pytest.fixture
 def market_environment():
@@ -297,3 +308,178 @@ def test_market_inactive_asset_hidden(
     )
 
     assert details.status_code == 404
+class FakeQuoteCache:
+    """Provide isolated quote responses without external calls."""
+
+    def __init__(self, status="PROVIDER", fail=False):
+
+        self.status = status
+        self.fail = fail
+        self.calls = 0
+
+    async def get_quote(self, symbol, asset_type):
+
+        self.calls += 1
+
+        if self.fail:
+            raise PricingError("Provider unavailable.")
+
+        quote = PriceQuote(
+            symbol=symbol,
+            asset_type=asset_type,
+            price=Decimal("150.12345678"),
+            currency="USD",
+            provider="Test Provider",
+            data_type="END_OF_DAY",
+            market_date=date(2026, 12, 30),
+            market_timestamp=None,
+            fetched_at=datetime(
+                2026, 12, 31,
+                tzinfo=timezone.utc,
+            ),
+        )
+
+        return CachedQuote(
+            quote=quote,
+            cache_status=self.status,
+        )
+
+
+def find_apple_asset(client, headers):
+    """Retrieve the test asset identifier."""
+
+    response = client.get(
+        "/market/assets",
+        params={"search": "AAPL"},
+        headers=headers,
+    )
+
+    assert response.status_code == 200
+
+    return response.json()[0]["id"]
+
+
+@pytest.mark.parametrize(
+    "cache_status",
+    ["PROVIDER", "CACHED", "STALE"],
+)
+def test_market_quote_response(
+    market_environment,
+    monkeypatch,
+    cache_status,
+):
+    """Verify precise prices and transparent cache status."""
+
+    client, _, headers = market_environment
+
+    cache = FakeQuoteCache(status=cache_status)
+
+    monkeypatch.setitem(
+        app.dependency_overrides,
+        get_price_cache,
+        lambda: cache,
+    )
+
+    asset_id = find_apple_asset(client, headers)
+
+    response = client.get(
+        f"/market/assets/{asset_id}/quote",
+        headers=headers,
+    )
+
+    assert response.status_code == 200
+
+    data = response.json()
+
+    assert data["asset_id"] == asset_id
+    assert data["symbol"] == "AAPL"
+
+    assert Decimal(data["price"]) == Decimal(
+        "150.12345678"
+    )
+
+    assert data["currency"] == "USD"
+    assert data["cache_status"] == cache_status
+    assert data["data_type"] == "END_OF_DAY"
+    assert data["market_date"] == "2026-12-30"
+    assert data["market_timestamp"] is None
+
+    assert response.headers["Cache-Control"] == "no-store"
+    assert cache.calls == 1
+
+
+def test_quote_provider_failure(
+    market_environment,
+    monkeypatch,
+):
+    """Handle unavailable market prices safely."""
+
+    client, _, headers = market_environment
+
+    cache = FakeQuoteCache(fail=True)
+
+    monkeypatch.setitem(
+        app.dependency_overrides,
+        get_price_cache,
+        lambda: cache,
+    )
+
+    asset_id = find_apple_asset(client, headers)
+
+    response = client.get(
+        f"/market/assets/{asset_id}/quote",
+        headers=headers,
+    )
+
+    assert response.status_code == 503
+
+
+def test_quote_unknown_asset(
+    market_environment,
+    monkeypatch,
+):
+    """Reject unknown assets before contacting the provider."""
+
+    client, _, headers = market_environment
+
+    cache = FakeQuoteCache()
+
+    monkeypatch.setitem(
+        app.dependency_overrides,
+        get_price_cache,
+        lambda: cache,
+    )
+
+    response = client.get(
+        f"/market/assets/{uuid4()}/quote",
+        headers=headers,
+    )
+
+    assert response.status_code == 404
+    assert cache.calls == 0
+
+
+def test_quote_requires_authentication(
+    market_environment,
+    monkeypatch,
+):
+    """Reject unauthorized quote requests."""
+
+    client, _, headers = market_environment
+
+    cache = FakeQuoteCache()
+
+    monkeypatch.setitem(
+        app.dependency_overrides,
+        get_price_cache,
+        lambda: cache,
+    )
+
+    asset_id = find_apple_asset(client, headers)
+
+    response = client.get(
+        f"/market/assets/{asset_id}/quote"
+    )
+
+    assert response.status_code == 401
+    assert cache.calls == 0

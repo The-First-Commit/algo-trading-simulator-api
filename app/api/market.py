@@ -18,7 +18,16 @@ from fastapi import (
 from sqlalchemy import or_, select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
+from fastapi import Response
 
+from app.schemas.market import MarketQuoteResponse
+
+from app.services.price_cache import (
+    PriceCache,
+    get_price_cache,
+)
+
+from app.services.pricing import PricingError
 from app.api.auth import get_current_user
 from app.db.database import get_db
 from app.models import Asset
@@ -136,4 +145,76 @@ def get_market_asset(
         raise HTTPException(
             status_code=503,
             detail="Market catalog currently unavailable.",
+        ) from None
+def get_quote_asset(
+    asset_id: UUID,
+    db: Annotated[Session, Depends(get_db)],
+) -> MarketAssetResponse:
+    """Read asset details before requesting external prices."""
+
+    try:
+
+        asset = get_market_asset(asset_id, db)
+
+        # Copy loaded fields before releasing the database session
+        return MarketAssetResponse.model_validate(asset)
+
+    finally:
+
+        # Release the read-only connection before network I/O
+        db.close()
+
+
+@router.get(
+    "/assets/{asset_id}/quote",
+    response_model=MarketQuoteResponse,
+)
+async def get_market_quote(
+    response: Response,
+    asset: Annotated[
+        MarketAssetResponse,
+        Depends(get_quote_asset),
+    ],
+    cache: Annotated[
+        PriceCache,
+        Depends(get_price_cache),
+    ],
+):
+    """
+    Retrieve a validated market quote.
+
+    Uses the cache to reduce external requests.
+    Preserves market timestamps and cache status.
+    """
+
+    try:
+
+        result = await cache.get_quote(
+            asset.symbol,
+            asset.asset_type,
+        )
+
+        quote = result.quote
+
+        response.headers["Cache-Control"] = "no-store"
+
+        return MarketQuoteResponse(
+            asset_id=asset.id,
+            symbol=quote.symbol,
+            asset_type=quote.asset_type,
+            price=quote.price,
+            currency=quote.currency,
+            provider=quote.provider,
+            data_type=quote.data_type,
+            market_date=quote.market_date,
+            market_timestamp=quote.market_timestamp,
+            fetched_at=quote.fetched_at,
+            cache_status=result.cache_status,
+        )
+
+    except PricingError:
+
+        raise HTTPException(
+            status_code=503,
+            detail="Market price temporarily unavailable.",
         ) from None
