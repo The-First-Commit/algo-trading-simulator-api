@@ -23,7 +23,7 @@ import {
 
 import PortfolioOverview from "./PortfolioOverview";
 import "./dashboard.css";
-
+import MarketExplorer from "./MarketExplorer";
 // Navigation structure for the complete trading platform.
 const navigation = [
   {
@@ -147,7 +147,9 @@ export default function Dashboard({ session, onLogout }) {
 
         {["overview", "portfolio"].includes(page) ? (
           <PortfolioOverview token={session.token} />
-        ) : page === "profile" ? (
+        ) : page === "markets" ? (
+  <MarketExplorer token={session.token} />
+) : page === "profile" ? (
           <section className="uzee-panel">
             <h2>Account information</h2>
             <p>Name: {user.full_name}</p>

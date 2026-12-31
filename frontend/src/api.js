@@ -79,3 +79,32 @@ export const getProfile = token =>
 // Fetch the authenticated user's portfolio summary.
 export const getPortfolio = token =>
   apiRequest("/portfolio/summary", { token });
+// Retrieve supported market assets.
+export function getMarketAssets(
+  token,
+  { search = "", assetType = "", limit = 20, offset = 0 } = {}
+) {
+  const params = new URLSearchParams({
+    limit: String(limit),
+    offset: String(offset),
+  });
+
+  if (search.trim()) {
+    params.set("search", search.trim());
+  }
+
+  if (assetType) {
+    params.set("asset_type", assetType);
+  }
+
+  return apiRequest(`/market/assets?${params}`, { token });
+}
+
+
+// Retrieve the selected asset's market quote.
+export function getMarketQuote(token, assetId) {
+  return apiRequest(
+    `/market/assets/${encodeURIComponent(assetId)}/quote`,
+    { token }
+  );
+}
