@@ -13,6 +13,7 @@ from app.api.auth import router as auth_router
 from app.core.config import get_settings
 from app.db.database import get_engine
 from app.api.portfolio import router as portfolio_router
+from app.api.market import router as market_router
 
 # Initialize the FastAPI application
 app = FastAPI(
@@ -76,3 +77,6 @@ app.include_router(auth_router)
 
 # Register portfolio endpoints
 app.include_router(portfolio_router)
+
+# Register market endpoints
+app.include_router(market_router)
