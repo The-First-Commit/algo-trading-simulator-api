@@ -70,8 +70,7 @@ def database_health() -> dict[str, str]:
             status_code=503,
             detail="Database unavailable",
         ) from None
-    # Register authentication endpoints
-app.include_router(auth_router)
+
 # Register authentication endpoints
 app.include_router(auth_router)
 
