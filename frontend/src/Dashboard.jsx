@@ -20,6 +20,7 @@ import {
   UserRound,
   Activity,
 } from "lucide-react";
+import TransactionHistory from "./TransactionHistory";
 import TradeCenter from "./TradeCenter";
 import PortfolioOverview from "./PortfolioOverview";
 import "./dashboard.css";
@@ -154,6 +155,8 @@ export default function Dashboard({ session, onLogout }) {
     token={session.token}
     userId={user.id}
   />
+) : page === "transactions" ? (
+  <TransactionHistory token={session.token} />
 ) : page === "profile" ? (
           <section className="uzee-panel">
             <h2>Account information</h2>

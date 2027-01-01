@@ -1,0 +1,182 @@
+/* Trade.Uzee Transaction History */
+
+.transaction-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 32px;
+  margin-bottom: 24px;
+  background: linear-gradient(
+    120deg,
+    var(--selected),
+    var(--surface)
+  );
+  border: 1px solid var(--border);
+  border-radius: 16px;
+}
+
+.transaction-banner h2 {
+  margin: 0 0 12px;
+  font-family: "Playfair Display", Georgia, serif;
+  font-size: clamp(26px, 3vw, 38px);
+  font-weight: 500;
+}
+
+.transaction-banner p {
+  color: var(--muted);
+  line-height: 1.7;
+  margin: 0;
+}
+
+.transaction-banner svg {
+  color: var(--gold);
+  flex-shrink: 0;
+}
+
+.transaction-toolbar,
+.transaction-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.transaction-toolbar h2 {
+  margin: 0;
+}
+
+.transaction-actions,
+.transaction-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.transaction-filters {
+  margin: 24px 0;
+}
+
+.transaction-button,
+.transaction-filters button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 14px;
+  background: var(--surface);
+  color: var(--muted);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+}
+
+.transaction-button:hover:not(:disabled),
+.transaction-filters button.active {
+  color: var(--gold);
+  background: var(--selected);
+  border-color: var(--gold);
+}
+
+.transactions-page button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.transaction-asset {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.transaction-asset strong {
+  color: var(--text);
+}
+
+.transaction-asset small {
+  display: block;
+  color: var(--muted);
+  margin-top: 5px;
+}
+
+.transaction-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.transaction-tag {
+  padding: 6px 10px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.transaction-icon.positive,
+.transaction-tag.positive {
+  background: rgba(16, 185, 129, 0.12);
+  color: #34d399;
+}
+
+.transaction-icon.negative,
+.transaction-tag.negative {
+  background: rgba(251, 113, 133, 0.12);
+  color: #fb7185;
+}
+
+.transaction-table .transaction-amount.positive {
+  color: #34d399;
+  font-weight: 700;
+}
+
+.transaction-table .transaction-amount.negative {
+  color: #fb7185;
+  font-weight: 700;
+}
+
+.uzee-light .transactions-page .positive {
+  color: #087c55;
+}
+
+.uzee-light .transactions-page .negative {
+  color: #b42341;
+}
+
+.transaction-pagination {
+  margin-top: 24px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.transaction-empty {
+  text-align: center;
+  padding: 45px 20px;
+}
+
+.transaction-empty svg {
+  color: var(--gold);
+}
+
+.transaction-error {
+  color: #fb7185 !important;
+}
+
+.uzee-light .transaction-error {
+  color: #b42341 !important;
+}
+
+@media (max-width: 600px) {
+  .transaction-banner {
+    padding: 22px;
+  }
+
+  .transaction-banner > svg {
+    display: none;
+  }
+}

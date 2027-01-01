@@ -119,3 +119,31 @@ export function submitTrade(token, order) {
     body: order,
   });
 }
+
+// Retrieve authenticated transaction history.
+export function getTransactions(
+  token,
+  {
+    transactionType = "",
+    limit = 20,
+    offset = 0,
+  } = {}
+) {
+
+  const params = new URLSearchParams({
+    limit: String(limit),
+    offset: String(offset),
+  });
+
+  if (transactionType) {
+    params.set(
+      "transaction_type",
+      transactionType
+    );
+  }
+
+  return apiRequest(
+    `/transactions?${params}`,
+    { token }
+  );
+}
