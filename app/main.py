@@ -15,6 +15,7 @@ from app.db.database import get_engine
 from app.api.portfolio import router as portfolio_router
 from app.api.market import router as market_router
 from app.api.trades import router as trades_router
+from app.api.valuation import router as valuation_router
 # Initialize the FastAPI application
 app = FastAPI(
     title="Algorithmic Trading Simulator API",
@@ -85,3 +86,6 @@ app.include_router(trades_router)
 
 # Register authenticated transaction history endpoints
 app.include_router(transactions_router)
+
+# Register portfolio analytics endpoints
+app.include_router(valuation_router)
