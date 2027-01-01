@@ -595,3 +595,341 @@ def test_concurrent_registration(migrated_engine):
             app.dependency_overrides[get_db] = (
                 previous_override
             )
+
+
+# ==========================================================
+# CONCURRENT PAPER TRADING TESTS
+# ==========================================================
+
+from datetime import datetime, timezone
+
+from app.models import Asset, Holding
+from app.services.pricing import PriceQuote
+from app.services.price_cache import CachedQuote
+from app.services.trade_math import TradeCalculationError
+from app.services.trade_execution import (
+    execute_trade,
+    DuplicateOrderError,
+)
+
+
+@pytest.fixture
+def concurrent_trade_account(migrated_engine):
+    """
+    Create committed financial records in the
+    disposable PostgreSQL migration test database.
+    """
+
+    user_id = uuid4()
+    wallet_id = uuid4()
+    asset_id = uuid4()
+    symbol = f"T{asset_id.hex[:12].upper()}"
+
+    with Session(migrated_engine) as db, db.begin():
+
+        db.add(
+            User(
+                id=user_id,
+                full_name="Trading Concurrency Test",
+                email=f"{user_id}@example.test",
+                password_hash="test-only-hash",
+            )
+        )
+        db.flush()
+
+        db.add_all([
+            Wallet(
+                id=wallet_id,
+                user_id=user_id,
+                balance=Decimal("10000"),
+            ),
+            Asset(
+                id=asset_id,
+                symbol=symbol,
+                name="Concurrency Test Asset",
+                asset_type="STOCK",
+                exchange="TEST",
+            ),
+        ])
+        db.flush()
+
+        db.add(
+            Transaction(
+                wallet_id=wallet_id,
+                transaction_type="INITIAL_CREDIT",
+                total_amount=Decimal("10000"),
+            )
+        )
+
+    return {
+        "engine": migrated_engine,
+        "user_id": user_id,
+        "wallet_id": wallet_id,
+        "asset_id": asset_id,
+        "symbol": symbol,
+    }
+
+
+def execute_concurrent_test_trade(
+    account,
+    side,
+    quantity,
+    order_id,
+):
+    """
+    Execute a trade using a deterministic test quote.
+    No external API requests are required.
+    """
+
+    now = datetime.now(timezone.utc)
+
+    quote = PriceQuote(
+        symbol=account["symbol"],
+        asset_type="STOCK",
+        price=Decimal("100"),
+        currency="USD",
+        provider="Test Provider",
+        data_type="END_OF_DAY",
+        market_date=now.date(),
+        market_timestamp=None,
+        fetched_at=now,
+    )
+
+    return execute_trade(
+        account["engine"],
+        user_id=account["user_id"],
+        asset_id=account["asset_id"],
+        client_order_id=order_id,
+        side=side,
+        quantity=Decimal(quantity),
+        expected_unit_price=Decimal("100"),
+        expected_market_date=now.date(),
+        cached_quote=CachedQuote(
+            quote=quote,
+            cache_status="PROVIDER",
+        ),
+    )
+
+
+def run_competing_trades(
+    account,
+    side,
+    quantity,
+    order_ids,
+):
+    """
+    Synchronize independent PostgreSQL transactions
+    immediately before wallet row-lock acquisition.
+    """
+
+    engine = account["engine"]
+    barrier = Barrier(2)
+
+    def synchronize_wallet_lock(
+        conn,
+        cursor,
+        statement,
+        parameters,
+        context,
+        executemany,
+    ):
+        sql = " ".join(statement.upper().split())
+
+        if (
+            sql.startswith("SELECT")
+            and "FROM WALLETS" in sql
+        ):
+            assert "FOR UPDATE" in sql
+
+            cursor.execute(
+                "SET LOCAL lock_timeout = '10s'"
+            )
+
+            barrier.wait(timeout=15)
+
+    def worker(order_id):
+
+        try:
+            execute_concurrent_test_trade(
+                account,
+                side,
+                quantity,
+                order_id,
+            )
+            return "SUCCESS"
+
+        except DuplicateOrderError:
+            return "DUPLICATE_ORDER"
+
+        except TradeCalculationError as error:
+            return str(error)
+
+    event.listen(
+        engine,
+        "before_cursor_execute",
+        synchronize_wallet_lock,
+    )
+
+    try:
+        with ThreadPoolExecutor(max_workers=2) as executor:
+
+            futures = [
+                executor.submit(worker, order_id)
+                for order_id in order_ids
+            ]
+
+            return [
+                future.result(timeout=40)
+                for future in futures
+            ]
+
+    finally:
+        event.remove(
+            engine,
+            "before_cursor_execute",
+            synchronize_wallet_lock,
+        )
+
+
+def assert_concurrent_financial_state(
+    account,
+    balance,
+    quantity,
+    cost_basis,
+    transaction_types,
+):
+    """
+    Verify committed cash, holdings and ledger records.
+    """
+
+    with Session(account["engine"]) as db:
+
+        wallet = db.get(
+            Wallet,
+            account["wallet_id"],
+        )
+
+        holding = db.scalar(
+            select(Holding).where(
+                Holding.wallet_id == wallet.id,
+                Holding.asset_id == account["asset_id"],
+            )
+        )
+
+        transactions = db.scalars(
+            select(Transaction).where(
+                Transaction.wallet_id == wallet.id,
+            )
+        ).all()
+
+        assert wallet.balance == Decimal(balance)
+
+        assert holding is not None
+        assert holding.quantity == Decimal(quantity)
+        assert holding.cost_basis == Decimal(cost_basis)
+
+        assert sorted(
+            tx.transaction_type for tx in transactions
+        ) == sorted(transaction_types)
+
+        # Reconcile the ledger against the wallet balance.
+        ledger_balance = sum(
+            (
+                -tx.total_amount
+                if tx.transaction_type == "BUY"
+                else tx.total_amount
+            )
+            for tx in transactions
+        )
+
+        assert ledger_balance == wallet.balance
+
+
+def test_concurrent_buy_prevents_overspending(
+    concurrent_trade_account,
+):
+    account = concurrent_trade_account
+
+    results = run_competing_trades(
+        account,
+        side="BUY",
+        quantity="60",
+        order_ids=[uuid4(), uuid4()],
+    )
+
+    assert sorted(results) == sorted([
+        "SUCCESS",
+        "Insufficient wallet balance.",
+    ])
+
+    assert_concurrent_financial_state(
+        account,
+        balance="4000",
+        quantity="60",
+        cost_basis="6000",
+        transaction_types=["INITIAL_CREDIT", "BUY"],
+    )
+
+
+def test_concurrent_sell_prevents_overselling(
+    concurrent_trade_account,
+):
+    account = concurrent_trade_account
+
+    execute_concurrent_test_trade(
+        account,
+        side="BUY",
+        quantity="2",
+        order_id=uuid4(),
+    )
+
+    results = run_competing_trades(
+        account,
+        side="SELL",
+        quantity="2",
+        order_ids=[uuid4(), uuid4()],
+    )
+
+    assert sorted(results) == sorted([
+        "SUCCESS",
+        "Insufficient asset quantity.",
+    ])
+
+    assert_concurrent_financial_state(
+        account,
+        balance="10000",
+        quantity="0",
+        cost_basis="0",
+        transaction_types=[
+            "INITIAL_CREDIT",
+            "BUY",
+            "SELL",
+        ],
+    )
+
+
+def test_concurrent_duplicate_order_prevention(
+    concurrent_trade_account,
+):
+    account = concurrent_trade_account
+    order_id = uuid4()
+
+    results = run_competing_trades(
+        account,
+        side="BUY",
+        quantity="2",
+        order_ids=[order_id, order_id],
+    )
+
+    assert sorted(results) == [
+        "DUPLICATE_ORDER",
+        "SUCCESS",
+    ]
+
+    assert_concurrent_financial_state(
+        account,
+        balance="9800",
+        quantity="2",
+        cost_basis="200",
+        transaction_types=["INITIAL_CREDIT", "BUY"],
+    )
