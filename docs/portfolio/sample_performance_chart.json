@@ -1,0 +1,52 @@
+{
+  "is_sample_data": true,
+  "note": "Illustrative sample data for frontend contract design only. Not actual historical portfolio performance.",
+  "currency": "USD",
+  "timeframe": "1M",
+  "start_date": "2026-12-01",
+  "end_date": "2026-12-31",
+  "points": [
+    {
+      "date": "2026-12-01",
+      "portfolio_value": "10000.00000000",
+      "invested_value": "0.00000000",
+      "profit_loss": "0.00000000"
+    },
+    {
+      "date": "2026-12-05",
+      "portfolio_value": "10020.00000000",
+      "invested_value": "1500.00000000",
+      "profit_loss": "20.00000000"
+    },
+    {
+      "date": "2026-12-10",
+      "portfolio_value": "10000.00000000",
+      "invested_value": "4500.00000000",
+      "profit_loss": "0.00000000"
+    },
+    {
+      "date": "2026-12-15",
+      "portfolio_value": "10350.00000000",
+      "invested_value": "5400.00000000",
+      "profit_loss": "350.00000000"
+    },
+    {
+      "date": "2026-12-20",
+      "portfolio_value": "10664.00000000",
+      "invested_value": "4440.00000000",
+      "profit_loss": "664.00000000"
+    },
+    {
+      "date": "2026-12-24",
+      "portfolio_value": "10652.00000000",
+      "invested_value": "5090.00000000",
+      "profit_loss": "652.00000000"
+    },
+    {
+      "date": "2026-12-31",
+      "portfolio_value": "10760.00000000",
+      "invested_value": "5090.00000000",
+      "profit_loss": "760.00000000"
+    }
+  ]
+}

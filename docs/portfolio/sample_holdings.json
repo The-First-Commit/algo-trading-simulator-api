@@ -1,0 +1,57 @@
+{
+  "is_sample_data": true,
+  "note": "Illustrative sample data for frontend contract design only. Not actual historical portfolio performance.",
+  "currency": "USD",
+  "as_of": "2026-12-31T16:00:00Z",
+  "count": 3,
+  "holdings": [
+    {
+      "symbol": "AAPL",
+      "name": "Apple Inc.",
+      "asset_type": "STOCK",
+      "exchange": "NASDAQ",
+      "quote_currency": "USD",
+      "quantity": "9.00000000",
+      "average_cost": "160.00000000",
+      "remaining_cost_basis": "1440.00000000",
+      "current_market_price": "190.00000000",
+      "market_value": "1710.00000000",
+      "unrealized_pnl": "270.00000000",
+      "unrealized_pnl_pct": "18.75",
+      "allocation_pct": "30.48",
+      "quote_status": "AVAILABLE"
+    },
+    {
+      "symbol": "BTC-USD",
+      "name": "Bitcoin",
+      "asset_type": "CRYPTO",
+      "exchange": "CRYPTO",
+      "quote_currency": "USD",
+      "quantity": "0.05000000",
+      "average_cost": "60000.00000000",
+      "remaining_cost_basis": "3000.00000000",
+      "current_market_price": "64000.00000000",
+      "market_value": "3200.00000000",
+      "unrealized_pnl": "200.00000000",
+      "unrealized_pnl_pct": "6.67",
+      "allocation_pct": "57.04",
+      "quote_status": "AVAILABLE"
+    },
+    {
+      "symbol": "NVDA",
+      "name": "NVIDIA Corporation",
+      "asset_type": "STOCK",
+      "exchange": "NASDAQ",
+      "quote_currency": "USD",
+      "quantity": "5.00000000",
+      "average_cost": "130.00000000",
+      "remaining_cost_basis": "650.00000000",
+      "current_market_price": "140.00000000",
+      "market_value": "700.00000000",
+      "unrealized_pnl": "50.00000000",
+      "unrealized_pnl_pct": "7.69",
+      "allocation_pct": "12.48",
+      "quote_status": "AVAILABLE"
+    }
+  ]
+}

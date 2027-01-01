@@ -1,0 +1,19 @@
+{
+  "is_sample_data": true,
+  "note": "Illustrative sample data for frontend contract design only. Not actual historical portfolio performance.",
+  "currency": "USD",
+  "as_of": "2026-12-31T16:00:00Z",
+  "initial_deposit": "10000.00000000",
+  "total_portfolio_value": "10760.00000000",
+  "total_holdings_market_value": "5610.00000000",
+  "total_invested_amount": "5090.00000000",
+  "total_realized_gains": "240.00000000",
+  "total_unrealized_gains": "520.00000000",
+  "available_cash": "5150.00000000",
+  "overall_pnl": "760.00000000",
+  "unrealized_pnl_pct": "10.22",
+  "overall_pnl_pct": "7.60",
+  "valuation_status": "COMPLETE",
+  "has_missing_quotes": false,
+  "missing_quote_count": 0
+}
