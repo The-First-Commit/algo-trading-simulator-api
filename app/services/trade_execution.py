@@ -6,7 +6,7 @@ ledger inside a single database transaction.
 """
 
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime, timezone
 from decimal import Decimal
 from uuid import UUID, uuid5, NAMESPACE_URL
 
@@ -45,6 +45,9 @@ class DuplicateOrderError(TradeExecutionError):
 
 @dataclass(frozen=True)
 class ExecutionResult:
+    """
+    Immutable result of a successful paper trade.
+    """
 
     transaction_id: UUID
     client_order_id: UUID
@@ -54,6 +57,7 @@ class ExecutionResult:
     quantity: Decimal
     unit_price: Decimal
     calculation: TradeCalculation
+    created_at: datetime
 
 
 def execute_trade(
@@ -132,6 +136,7 @@ def execute_trade(
                 "Active market asset not found."
             )
 
+        # Verify wallet and asset currency compatibility.
         if (
             wallet.currency != "USD"
             or asset.quote_currency != wallet.currency
@@ -175,6 +180,7 @@ def execute_trade(
             .with_for_update()
         )
 
+        # Calculate the financial impact of the trade.
         calculation = calculate_trade(
             side=side,
             balance=wallet.balance,
@@ -217,7 +223,8 @@ def execute_trade(
                 calculation.holding_cost_basis
             )
 
-        # Persist the changes inside the transaction.
+        # Persist wallet and holding changes inside
+        # the current database transaction.
         db.flush()
 
         # Record an immutable financial transaction.
@@ -236,6 +243,27 @@ def execute_trade(
         # Detect database constraint failures before returning.
         db.flush()
 
+        # Retrieve the database-generated transaction timestamp.
+        db.refresh(
+            ledger_entry,
+            attribute_names=["created_at"],
+        )
+
+        created_at = ledger_entry.created_at
+
+        # SQLite test timestamps may not include timezone data.
+        # Normalize all returned timestamps to UTC.
+        if created_at.tzinfo is None:
+            created_at = created_at.replace(
+                tzinfo=timezone.utc
+            )
+        else:
+            created_at = created_at.astimezone(
+                timezone.utc
+            )
+
+        # Capture the complete trade result before
+        # closing the database session.
         result = ExecutionResult(
             transaction_id=transaction_id,
             client_order_id=client_order_id,
@@ -245,7 +273,8 @@ def execute_trade(
             quantity=quantity,
             unit_price=unit_price,
             calculation=calculation,
+            created_at=created_at,
         )
 
-    # The transaction has committed successfully.
+    # Return only after the transaction commits successfully.
     return result
