@@ -36,7 +36,9 @@ export async function apiRequest(path, options = {}) {
           ? detail
           : "Request failed. Please try again.";
 
-      throw new Error(message);
+      const error = new Error(message);
+  error.status = response.status;
+  throw error;
     }
 
     if (data === null) {
@@ -107,4 +109,13 @@ export function getMarketQuote(token, assetId) {
     `/market/assets/${encodeURIComponent(assetId)}/quote`,
     { token }
   );
+}
+
+// Execute an authenticated paper trading order.
+export function submitTrade(token, order) {
+  return apiRequest("/trades", {
+    method: "POST",
+    token,
+    body: order,
+  });
 }

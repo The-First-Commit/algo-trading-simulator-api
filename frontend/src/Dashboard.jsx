@@ -20,7 +20,7 @@ import {
   UserRound,
   Activity,
 } from "lucide-react";
-
+import TradeCenter from "./TradeCenter";
 import PortfolioOverview from "./PortfolioOverview";
 import "./dashboard.css";
 import MarketExplorer from "./MarketExplorer";
@@ -149,6 +149,11 @@ export default function Dashboard({ session, onLogout }) {
           <PortfolioOverview token={session.token} />
         ) : page === "markets" ? (
   <MarketExplorer token={session.token} />
+) : page === "trade" ? (
+  <TradeCenter
+    token={session.token}
+    userId={user.id}
+  />
 ) : page === "profile" ? (
           <section className="uzee-panel">
             <h2>Account information</h2>
