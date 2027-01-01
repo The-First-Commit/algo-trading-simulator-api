@@ -4,7 +4,7 @@ Main Application Module
 This module initializes the FastAPI application
 and provides application and database health endpoints.
 """
-
+from app.api.transactions import router as transactions_router
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
@@ -82,3 +82,6 @@ app.include_router(portfolio_router)
 app.include_router(market_router)
 # Register paper trading endpoints
 app.include_router(trades_router)
+
+# Register authenticated transaction history endpoints
+app.include_router(transactions_router)
