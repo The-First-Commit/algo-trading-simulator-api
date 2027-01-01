@@ -18,3 +18,6 @@ pwdlib[argon2]>=0.2,<1
 
 # Email Address Validation
 email-validator>=2,<3
+
+# Market data HTTP client
+httpx>=0.27,<1

@@ -4,7 +4,7 @@ Main Application Module
 This module initializes the FastAPI application
 and provides application and database health endpoints.
 """
-
+from app.api.transactions import router as transactions_router
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
@@ -12,8 +12,10 @@ from sqlalchemy.exc import SQLAlchemyError
 from app.api.auth import router as auth_router
 from app.core.config import get_settings
 from app.db.database import get_engine
-
-
+from app.api.portfolio import router as portfolio_router
+from app.api.market import router as market_router
+from app.api.trades import router as trades_router
+from app.api.valuation import router as valuation_router
 # Initialize the FastAPI application
 app = FastAPI(
     title="Algorithmic Trading Simulator API",
@@ -70,5 +72,20 @@ def database_health() -> dict[str, str]:
             status_code=503,
             detail="Database unavailable",
         ) from None
-    # Register authentication endpoints
+
+# Register authentication endpoints
 app.include_router(auth_router)
+
+# Register portfolio endpoints
+app.include_router(portfolio_router)
+
+# Register market endpoints
+app.include_router(market_router)
+# Register paper trading endpoints
+app.include_router(trades_router)
+
+# Register authenticated transaction history endpoints
+app.include_router(transactions_router)
+
+# Register portfolio analytics endpoints
+app.include_router(valuation_router)
